@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Radar, X, MessageCircle } from "lucide-react";
+import { Radar, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { useJoinQueue, useLeaveQueue } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,11 +11,9 @@ export default function DiscoverTab() {
   const { session } = useAuth();
   const [isSearching, setIsSearching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  
+
   const joinQueueMutation = useJoinQueue();
   const leaveQueueMutation = useLeaveQueue();
-  
-  // Polling ref to easily clear it
   const pollIntervalRef = useRef<number | null>(null);
 
   const startPolling = () => {
@@ -37,15 +35,13 @@ export default function DiscoverTab() {
     if (!session?.strangerId) return;
     try {
       const res = await joinQueueMutation.mutateAsync({
-        data: { strangerId: session.strangerId }
+        data: { strangerId: session.strangerId },
       });
-      
       if (res.status === "matched" && res.roomId) {
         stopPolling();
         setLocation(`/chat/${res.roomId}`);
       }
-    } catch (e) {
-      console.error("Queue error", e);
+    } catch {
       setErrorMsg("Failed to connect to matchmaking.");
       stopPolling();
     }
@@ -54,56 +50,78 @@ export default function DiscoverTab() {
   const handleCancel = async () => {
     stopPolling();
     if (session?.strangerId) {
-      await leaveQueueMutation.mutateAsync({
-        data: { strangerId: session.strangerId }
-      }).catch(console.error);
+      await leaveQueueMutation.mutateAsync({ data: { strangerId: session.strangerId } }).catch(() => {});
     }
   };
 
-  useEffect(() => {
-    return () => stopPolling();
-  }, []);
+  useEffect(() => () => stopPolling(), []);
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6 h-full relative">
-      <div className="relative w-64 h-64 flex items-center justify-center mb-12">
+    <div className="flex-1 flex flex-col items-center justify-center p-6 h-full relative overflow-hidden">
+      {/* Ambient glow behind radar */}
+      <div
+        className="absolute w-64 h-64 rounded-full pointer-events-none transition-all duration-700"
+        style={{
+          background: isSearching
+            ? "radial-gradient(circle, rgba(255,107,53,0.12) 0%, transparent 70%)"
+            : "radial-gradient(circle, rgba(0,212,255,0.10) 0%, transparent 70%)",
+        }}
+      />
+
+      {/* Radar ring animation */}
+      <div className="relative w-48 h-48 flex items-center justify-center mb-10">
         <AnimatePresence>
-          {isSearching && (
-            <>
-              {[1, 2, 3].map((i) => (
-                <motion.div
-                  key={i}
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  animate={{ scale: 2, opacity: [0, 0.5, 0] }}
-                  exit={{ opacity: 0, scale: 0.5 }}
-                  transition={{ 
-                    duration: 3, 
-                    repeat: Infinity, 
-                    delay: i * 0.8,
-                    ease: "easeOut"
-                  }}
-                  className="absolute inset-0 rounded-full border-2 border-accent"
-                />
-              ))}
-            </>
-          )}
+          {isSearching &&
+            [0, 1, 2].map((i) => (
+              <motion.div
+                key={i}
+                className="absolute rounded-full border"
+                style={{ borderColor: "rgba(255,107,53,0.5)" }}
+                initial={{ width: 56, height: 56, opacity: 0.8 }}
+                animate={{ width: 200, height: 200, opacity: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.8, ease: "easeOut" }}
+              />
+            ))}
         </AnimatePresence>
 
-        <div className="z-10 relative bg-background rounded-full p-8 border border-white/5 shadow-[0_0_30px_rgba(0,0,0,0.5)] flex items-center justify-center">
-          <Radar className={`w-16 h-16 ${isSearching ? "text-accent animate-radar-spin" : "text-primary"}`} />
+        {/* Center radar circle */}
+        <div
+          className="relative z-10 w-24 h-24 rounded-full flex items-center justify-center transition-all duration-500"
+          style={{
+            background: isSearching
+              ? "radial-gradient(circle, rgba(255,107,53,0.15), rgba(0,0,0,0.6))"
+              : "radial-gradient(circle, rgba(0,212,255,0.12), rgba(0,0,0,0.6))",
+            border: `2px solid ${isSearching ? "rgba(255,107,53,0.4)" : "rgba(0,212,255,0.3)"}`,
+            boxShadow: isSearching
+              ? "0 0 30px rgba(255,107,53,0.25), inset 0 0 20px rgba(255,107,53,0.05)"
+              : "0 0 30px rgba(0,212,255,0.2), inset 0 0 20px rgba(0,212,255,0.04)",
+          }}
+        >
+          <Radar
+            className="w-10 h-10 transition-all duration-500"
+            style={{
+              color: isSearching ? "#ff6b35" : "#00d4ff",
+              filter: `drop-shadow(0 0 8px ${isSearching ? "rgba(255,107,53,0.8)" : "rgba(0,212,255,0.8)"})`,
+              animation: isSearching ? "radar-spin 2s linear infinite" : "none",
+            }}
+          />
         </div>
       </div>
 
-      <div className="text-center z-10">
-        <h2 className="text-2xl font-display font-bold mb-2">
-          {isSearching ? "Scanning Signal..." : "Find a Connection"}
+      {/* Text */}
+      <div className="text-center z-10 w-full max-w-xs">
+        <h2 className="text-2xl font-bold mb-2 text-foreground">
+          {isSearching ? "Scanning the void..." : "Find a Connection"}
         </h2>
-        <p className="text-muted-foreground mb-8">
-          {isSearching ? "Looking for another stranger in the void." : "Dive into the void and match with a random stranger."}
+        <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
+          {isSearching
+            ? "Looking for another stranger. Stay anonymous, stay curious."
+            : "Dive into the unknown and match with a random stranger across the network."}
         </p>
 
         {errorMsg && (
-          <p className="text-destructive mb-4 text-sm bg-destructive/10 px-4 py-2 rounded-lg inline-block">
+          <p className="text-destructive mb-4 text-sm bg-destructive/10 border border-destructive/20 px-4 py-2 rounded-xl">
             {errorMsg}
           </p>
         )}
@@ -116,13 +134,13 @@ export default function DiscoverTab() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
             >
-              <NeonButton 
-                variant="accent" 
-                size="lg" 
+              <NeonButton
+                variant="accent"
+                size="lg"
                 onClick={startPolling}
-                className="rounded-full pl-6 pr-8"
+                className="w-full rounded-2xl"
               >
-                <Radar className="w-5 h-5 mr-3" />
+                <Radar className="w-5 h-5 mr-2" />
                 Start Matchmaking
               </NeonButton>
             </motion.div>
@@ -133,13 +151,13 @@ export default function DiscoverTab() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
             >
-              <NeonButton 
-                variant="ghost" 
-                size="md" 
+              <NeonButton
+                variant="ghost"
+                size="md"
                 onClick={handleCancel}
-                className="text-muted-foreground hover:text-white"
+                className="w-full rounded-2xl border border-white/10 hover:border-white/20"
               >
-                <X className="w-5 h-5 mr-2" />
+                <X className="w-4 h-4 mr-2" />
                 Cancel Search
               </NeonButton>
             </motion.div>

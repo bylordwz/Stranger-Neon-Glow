@@ -35,7 +35,30 @@ function App() {
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
         <AuthProvider>
           <TooltipProvider>
-            <Router />
+            {/* Desktop outer shell — dark background with subtle grid */}
+            <div className="fixed inset-0 bg-[#050507] overflow-hidden" aria-hidden="true">
+              <div
+                className="absolute inset-0 opacity-[0.03]"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(rgba(0,212,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,0.5) 1px, transparent 1px)",
+                  backgroundSize: "40px 40px",
+                }}
+              />
+            </div>
+
+            {/* Mobile-first phone frame — fills on mobile, centered on desktop */}
+            <div className="relative z-10 flex items-center justify-center w-full h-full min-h-dvh">
+              <div
+                className="relative w-full h-dvh max-w-[430px] overflow-hidden flex flex-col"
+                style={{
+                  boxShadow: "0 0 0 1px rgba(255,255,255,0.06), 0 32px 80px rgba(0,0,0,0.9), 0 0 60px rgba(0,212,255,0.04)",
+                }}
+              >
+                <Router />
+              </div>
+            </div>
+
             <Toaster />
           </TooltipProvider>
         </AuthProvider>
