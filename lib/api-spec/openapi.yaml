@@ -3,20 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Familiar Stranger anonymous chat API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Anonymous authentication
+  - name: matchmaking
+    description: Random matchmaking queue
+  - name: chat
+    description: Chat messages
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +29,153 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/session:
+    post:
+      operationId: createSession
+      tags: [auth]
+      summary: Create anonymous session and get a stranger name
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionRequest"
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
+  /queue/join:
+    post:
+      operationId: joinQueue
+      tags: [matchmaking]
+      summary: Join the matchmaking queue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinQueueRequest"
+      responses:
+        "200":
+          description: Queue status or match found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueueResult"
+
+  /queue/leave:
+    post:
+      operationId: leaveQueue
+      tags: [matchmaking]
+      summary: Leave the matchmaking queue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveQueueRequest"
+      responses:
+        "200":
+          description: Left queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /rooms/{roomId}/messages:
+    get:
+      operationId: getMessages
+      tags: [chat]
+      summary: Get messages in a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: sendMessage
+      tags: [chat]
+      summary: Send a message to a room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /rooms/{roomId}/end:
+    post:
+      operationId: endConversation
+      tags: [chat]
+      summary: End a conversation and leave the room
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndConversationRequest"
+      responses:
+        "200":
+          description: Conversation ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /conversations:
+    get:
+      operationId: getConversations
+      tags: [chat]
+      summary: Get all past conversations for a stranger
+      parameters:
+        - name: strangerId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +186,124 @@ components:
       required:
         - status
 
+    CreateSessionRequest:
+      type: object
+      properties:
+        existingStrangerId:
+          type: string
+          nullable: true
+
+    Session:
+      type: object
+      properties:
+        strangerId:
+          type: string
+        strangerName:
+          type: string
+      required:
+        - strangerId
+        - strangerName
+
+    JoinQueueRequest:
+      type: object
+      properties:
+        strangerId:
+          type: string
+      required:
+        - strangerId
+
+    LeaveQueueRequest:
+      type: object
+      properties:
+        strangerId:
+          type: string
+      required:
+        - strangerId
+
+    QueueResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [waiting, matched]
+        roomId:
+          type: string
+          nullable: true
+        matchedWith:
+          type: string
+          nullable: true
+      required:
+        - status
+
+    SendMessageRequest:
+      type: object
+      properties:
+        strangerId:
+          type: string
+        content:
+          type: string
+      required:
+        - strangerId
+        - content
+
+    EndConversationRequest:
+      type: object
+      properties:
+        strangerId:
+          type: string
+      required:
+        - strangerId
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        roomId:
+          type: string
+        strangerId:
+          type: string
+        strangerName:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - roomId
+        - strangerId
+        - strangerName
+        - content
+        - createdAt
+
+    Conversation:
+      type: object
+      properties:
+        roomId:
+          type: string
+        matchedWith:
+          type: string
+        lastMessage:
+          type: string
+          nullable: true
+        messageCount:
+          type: integer
+        startedAt:
+          type: string
+        endedAt:
+          type: string
+          nullable: true
+      required:
+        - roomId
+        - matchedWith
+        - messageCount
+        - startedAt
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success

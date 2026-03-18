@@ -1,0 +1,77 @@
+import { Router, type IRouter } from "express";
+import { db, messagesTable, roomsTable, strangersTable } from "@workspace/db";
+import { eq, asc, sql } from "drizzle-orm";
+import { randomUUID } from "crypto";
+
+const router: IRouter = Router();
+
+router.get("/:roomId/messages", async (req, res) => {
+  const { roomId } = req.params;
+  const messages = await db
+    .select()
+    .from(messagesTable)
+    .where(eq(messagesTable.roomId, roomId))
+    .orderBy(asc(messagesTable.createdAt));
+
+  return res.json(
+    messages.map((m) => ({
+      id: m.id,
+      roomId: m.roomId,
+      strangerId: m.strangerId,
+      strangerName: m.strangerName,
+      content: m.content,
+      createdAt: m.createdAt.toISOString(),
+    }))
+  );
+});
+
+router.post("/:roomId/messages", async (req, res) => {
+  const { roomId } = req.params;
+  const { strangerId, content } = req.body as { strangerId: string; content: string };
+
+  if (!strangerId || !content?.trim()) {
+    return res.status(400).json({ error: "strangerId and content required" });
+  }
+
+  const strangerRows = await db.select().from(strangersTable).where(eq(strangersTable.id, strangerId)).limit(1);
+  if (strangerRows.length === 0) {
+    return res.status(404).json({ error: "Stranger not found" });
+  }
+  const stranger = strangerRows[0];
+
+  const messageId = randomUUID();
+  const [message] = await db.insert(messagesTable).values({
+    id: messageId,
+    roomId,
+    strangerId,
+    strangerName: stranger.name,
+    content: content.trim(),
+  }).returning();
+
+  // Update message count
+  await db
+    .update(strangersTable)
+    .set({ totalMessages: stranger.totalMessages + 1 })
+    .where(eq(strangersTable.id, strangerId));
+
+  return res.status(201).json({
+    id: message.id,
+    roomId: message.roomId,
+    strangerId: message.strangerId,
+    strangerName: message.strangerName,
+    content: message.content,
+    createdAt: message.createdAt.toISOString(),
+  });
+});
+
+router.post("/:roomId/end", async (req, res) => {
+  const { roomId } = req.params;
+  await db
+    .update(roomsTable)
+    .set({ endedAt: new Date() })
+    .where(eq(roomsTable.id, roomId));
+
+  return res.json({ success: true });
+});
+
+export default router;

@@ -1,0 +1,10 @@
+packages:
+  "framer-motion": "Required for smooth liquid swipe tab transitions and pulsing matchmaking animations"
+  "date-fns": "For formatting relative timestamps in the chat and messages list"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for merging tailwind classes without style conflicts"
+
+notes:
+  - "Using generated API hooks from @workspace/api-client-react"
+  - "Using Framer Motion for premium liquid animations"
+  - "Matchmaking polling implemented via repeated useJoinQueue mutation calls"

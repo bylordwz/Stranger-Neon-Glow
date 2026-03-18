@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Familiar Stranger"
+version = "1.0.0"
+id = "artifacts/familiar-stranger"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 23064
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/familiar-stranger run dev"
+
+[services.env]
+PORT = "23064"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/familiar-stranger", "run", "build"]
+publicDir = "artifacts/familiar-stranger/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
