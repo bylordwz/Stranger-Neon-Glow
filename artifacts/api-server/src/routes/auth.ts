@@ -5,18 +5,29 @@ import { randomUUID } from "crypto";
 
 const router: IRouter = Router();
 
-const adjectives = ["Cosmic", "Silent", "Drifting", "Neon", "Shadow", "Ghost", "Phantom", "Astral", "Digital", "Mystic", "Lunar", "Solar", "Quantum", "Cipher", "Velvet", "Prism", "Echo", "Flux", "Nova", "Zenith"];
-const nouns = ["Wanderer", "Specter", "Nomad", "Drifter", "Pilgrim", "Seeker", "Phantom", "Voyager", "Stranger", "Cipher", "Walker", "Dreamer", "Whisperer", "Shadow", "Signal"];
+const trAdjectives = ["Sessiz", "Gizli", "Kayıp", "Karanlık", "Gizemli", "Sonsuz", "Sakin", "Derin", "Ücra", "Dijital", "Neon", "Kozmik", "Kuantum", "Astral", "Işıltılı", "Hızlı", "Yabancı", "Anonim", "Ruhsuz", "Soluk"];
+const trNouns = ["Fırtına", "Seyyah", "Rüzgar", "Gece", "Yıldız", "Gezgin", "Hayalet", "Şimşek", "Yolcu", "Dalga", "Sinyal", "Siluet", "Yankı", "Göçmen", "Labirent", "Kod", "Gölge", "Işık", "Sis", "Perde"];
 
-function generateStrangerName(): string {
-  const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
-  const noun = nouns[Math.floor(Math.random() * nouns.length)];
-  const num = Math.floor(Math.random() * 900) + 100;
-  return `${adj}${noun}_${num}`;
+const enAdjectives = ["Cosmic", "Silent", "Drifting", "Neon", "Shadow", "Phantom", "Astral", "Digital", "Mystic", "Quantum", "Velvet", "Prism", "Lost", "Hollow", "Blazing", "Frozen", "Dark", "Stray", "Lucid", "Amber"];
+const enNouns = ["Storm", "Wanderer", "Signal", "Nomad", "Seeker", "Voyager", "Walker", "Specter", "Pilgrim", "Echo", "Pulse", "Drift", "Cipher", "Whisper", "Shade", "Flare", "Surge", "Current", "Phantom", "Arc"];
+
+function generateStrangerName(language: string): string {
+  if (language === "tr") {
+    const adj = trAdjectives[Math.floor(Math.random() * trAdjectives.length)];
+    const noun = trNouns[Math.floor(Math.random() * trNouns.length)];
+    const num = Math.floor(Math.random() * 900) + 100;
+    return `${adj}${noun}_${num}`;
+  } else {
+    const adj = enAdjectives[Math.floor(Math.random() * enAdjectives.length)];
+    const noun = enNouns[Math.floor(Math.random() * enNouns.length)];
+    const num = Math.floor(Math.random() * 900) + 100;
+    return `${adj}${noun}_${num}`;
+  }
 }
 
 router.post("/session", async (req, res) => {
-  const { existingStrangerId } = req.body as { existingStrangerId?: string };
+  const { existingStrangerId, language = "en" } = req.body as { existingStrangerId?: string; language?: string };
+  const lang = language === "tr" ? "tr" : "en";
 
   if (existingStrangerId) {
     const existing = await db.select().from(strangersTable).where(eq(strangersTable.id, existingStrangerId)).limit(1);
@@ -26,7 +37,7 @@ router.post("/session", async (req, res) => {
   }
 
   const strangerId = randomUUID();
-  const strangerName = generateStrangerName();
+  const strangerName = generateStrangerName(lang);
   await db.insert(strangersTable).values({ id: strangerId, name: strangerName });
 
   return res.json({ strangerId, strangerName });

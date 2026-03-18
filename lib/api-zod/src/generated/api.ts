@@ -19,6 +19,7 @@ export const HealthCheckResponse = zod.object({
  */
 export const CreateSessionBody = zod.object({
   existingStrangerId: zod.string().nullish(),
+  language: zod.string().nullish(),
 });
 
 export const CreateSessionResponse = zod.object({

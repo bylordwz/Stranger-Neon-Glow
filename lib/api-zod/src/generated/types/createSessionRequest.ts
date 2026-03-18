@@ -8,4 +8,5 @@
 
 export interface CreateSessionRequest {
   existingStrangerId?: string | null;
+  language?: string | null;
 }

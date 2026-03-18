@@ -4,11 +4,13 @@ import { Radar, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { useJoinQueue, useLeaveQueue } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useI18n } from "@/contexts/I18nContext";
 import { NeonButton } from "@/components/ui/NeonButton";
 
 export default function DiscoverTab() {
   const [, setLocation] = useLocation();
   const { session } = useAuth();
+  const { t } = useI18n();
   const [isSearching, setIsSearching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -34,15 +36,13 @@ export default function DiscoverTab() {
   const pollQueue = async () => {
     if (!session?.strangerId) return;
     try {
-      const res = await joinQueueMutation.mutateAsync({
-        data: { strangerId: session.strangerId },
-      });
+      const res = await joinQueueMutation.mutateAsync({ data: { strangerId: session.strangerId } });
       if (res.status === "matched" && res.roomId) {
         stopPolling();
         setLocation(`/chat/${res.roomId}`);
       }
     } catch {
-      setErrorMsg("Failed to connect to matchmaking.");
+      setErrorMsg(t("discover.error"));
       stopPolling();
     }
   };
@@ -58,34 +58,33 @@ export default function DiscoverTab() {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-6 h-full relative overflow-hidden">
-      {/* Ambient glow behind radar */}
+      {/* Ambient glow */}
       <div
-        className="absolute w-64 h-64 rounded-full pointer-events-none transition-all duration-700"
+        className="absolute w-72 h-72 rounded-full pointer-events-none transition-all duration-700"
         style={{
           background: isSearching
-            ? "radial-gradient(circle, rgba(255,107,53,0.12) 0%, transparent 70%)"
-            : "radial-gradient(circle, rgba(0,212,255,0.10) 0%, transparent 70%)",
+            ? "radial-gradient(circle, rgba(255,107,53,0.10) 0%, transparent 70%)"
+            : "radial-gradient(circle, rgba(0,212,255,0.08) 0%, transparent 70%)",
         }}
       />
 
-      {/* Radar ring animation */}
-      <div className="relative w-48 h-48 flex items-center justify-center mb-10">
+      {/* Radar */}
+      <div className="relative w-44 h-44 flex items-center justify-center mb-10">
         <AnimatePresence>
           {isSearching &&
             [0, 1, 2].map((i) => (
               <motion.div
                 key={i}
                 className="absolute rounded-full border"
-                style={{ borderColor: "rgba(255,107,53,0.5)" }}
-                initial={{ width: 56, height: 56, opacity: 0.8 }}
-                animate={{ width: 200, height: 200, opacity: 0 }}
+                style={{ borderColor: "rgba(255,107,53,0.45)" }}
+                initial={{ width: 52, height: 52, opacity: 0.8 }}
+                animate={{ width: 190, height: 190, opacity: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.8, ease: "easeOut" }}
               />
             ))}
         </AnimatePresence>
 
-        {/* Center radar circle */}
         <div
           className="relative z-10 w-24 h-24 rounded-full flex items-center justify-center transition-all duration-500"
           style={{
@@ -109,15 +108,12 @@ export default function DiscoverTab() {
         </div>
       </div>
 
-      {/* Text */}
       <div className="text-center z-10 w-full max-w-xs">
         <h2 className="text-2xl font-bold mb-2 text-foreground">
-          {isSearching ? "Scanning the void..." : "Find a Connection"}
+          {isSearching ? t("discover.scanning") : t("discover.title")}
         </h2>
         <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
-          {isSearching
-            ? "Looking for another stranger. Stay anonymous, stay curious."
-            : "Dive into the unknown and match with a random stranger across the network."}
+          {isSearching ? t("discover.scanningSubtitle") : t("discover.subtitle")}
         </p>
 
         {errorMsg && (
@@ -128,29 +124,14 @@ export default function DiscoverTab() {
 
         <AnimatePresence mode="wait">
           {!isSearching ? (
-            <motion.div
-              key="start"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-            >
-              <NeonButton
-                variant="accent"
-                size="lg"
-                onClick={startPolling}
-                className="w-full rounded-2xl"
-              >
+            <motion.div key="start" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+              <NeonButton variant="accent" size="lg" onClick={startPolling} className="w-full rounded-2xl">
                 <Radar className="w-5 h-5 mr-2" />
-                Start Matchmaking
+                {t("discover.start")}
               </NeonButton>
             </motion.div>
           ) : (
-            <motion.div
-              key="cancel"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-            >
+            <motion.div key="cancel" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
               <NeonButton
                 variant="ghost"
                 size="md"
@@ -158,7 +139,7 @@ export default function DiscoverTab() {
                 className="w-full rounded-2xl border border-white/10 hover:border-white/20"
               >
                 <X className="w-4 h-4 mr-2" />
-                Cancel Search
+                {t("discover.cancel")}
               </NeonButton>
             </motion.div>
           )}

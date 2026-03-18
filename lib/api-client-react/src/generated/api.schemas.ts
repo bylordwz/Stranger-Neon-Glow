@@ -11,6 +11,7 @@ export interface HealthStatus {
 
 export interface CreateSessionRequest {
   existingStrangerId?: string | null;
+  language?: string | null;
 }
 
 export interface Session {

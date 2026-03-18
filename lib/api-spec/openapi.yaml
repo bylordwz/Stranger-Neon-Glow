@@ -192,6 +192,9 @@ components:
         existingStrangerId:
           type: string
           nullable: true
+        language:
+          type: string
+          nullable: true
 
     Session:
       type: object
