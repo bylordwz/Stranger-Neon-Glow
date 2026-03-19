@@ -52,6 +52,23 @@ export const LeaveQueueResponse = zod.object({
 });
 
 /**
+ * @summary Get room info (participants and status)
+ */
+export const GetRoomInfoParams = zod.object({
+  roomId: zod.coerce.string(),
+});
+
+export const GetRoomInfoResponse = zod.object({
+  roomId: zod.string(),
+  stranger1Id: zod.string(),
+  stranger2Id: zod.string(),
+  stranger1Name: zod.string(),
+  stranger2Name: zod.string(),
+  startedAt: zod.string(),
+  endedAt: zod.string().nullish(),
+});
+
+/**
  * @summary Get messages in a room
  */
 export const GetMessagesParams = zod.object({

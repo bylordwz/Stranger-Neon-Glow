@@ -86,6 +86,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /rooms/{roomId}:
+    get:
+      operationId: getRoomInfo
+      tags: [chat]
+      summary: Get room info (participants and status)
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Room info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomInfo"
+
   /rooms/{roomId}/messages:
     get:
       operationId: getMessages
@@ -301,6 +320,32 @@ components:
         - roomId
         - matchedWith
         - messageCount
+        - startedAt
+
+    RoomInfo:
+      type: object
+      properties:
+        roomId:
+          type: string
+        stranger1Id:
+          type: string
+        stranger2Id:
+          type: string
+        stranger1Name:
+          type: string
+        stranger2Name:
+          type: string
+        startedAt:
+          type: string
+        endedAt:
+          type: string
+          nullable: true
+      required:
+        - roomId
+        - stranger1Id
+        - stranger2Id
+        - stranger1Name
+        - stranger2Name
         - startedAt
 
     SuccessResponse:

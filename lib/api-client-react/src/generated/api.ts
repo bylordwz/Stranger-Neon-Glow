@@ -26,6 +26,7 @@ import type {
   LeaveQueueRequest,
   Message,
   QueueResult,
+  RoomInfo,
   SendMessageRequest,
   Session,
   SuccessResponse,
@@ -372,6 +373,93 @@ export const useLeaveQueue = <
 > => {
   return useMutation(getLeaveQueueMutationOptions(options));
 };
+
+/**
+ * @summary Get room info (participants and status)
+ */
+export const getGetRoomInfoUrl = (roomId: string) => {
+  return `/api/rooms/${roomId}`;
+};
+
+export const getRoomInfo = async (
+  roomId: string,
+  options?: RequestInit,
+): Promise<RoomInfo> => {
+  return customFetch<RoomInfo>(getGetRoomInfoUrl(roomId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRoomInfoQueryKey = (roomId: string) => {
+  return [`/api/rooms/${roomId}`] as const;
+};
+
+export const getGetRoomInfoQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRoomInfo>>,
+  TError = ErrorType<unknown>,
+>(
+  roomId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRoomInfo>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRoomInfoQueryKey(roomId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoomInfo>>> = ({
+    signal,
+  }) => getRoomInfo(roomId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!roomId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRoomInfo>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRoomInfoQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRoomInfo>>
+>;
+export type GetRoomInfoQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get room info (participants and status)
+ */
+
+export function useGetRoomInfo<
+  TData = Awaited<ReturnType<typeof getRoomInfo>>,
+  TError = ErrorType<unknown>,
+>(
+  roomId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRoomInfo>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRoomInfoQueryOptions(roomId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get messages in a room

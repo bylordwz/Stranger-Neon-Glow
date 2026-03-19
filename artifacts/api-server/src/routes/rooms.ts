@@ -1,9 +1,25 @@
 import { Router, type IRouter } from "express";
 import { db, messagesTable, roomsTable, strangersTable } from "@workspace/db";
-import { eq, asc, sql } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 const router: IRouter = Router();
+
+router.get("/:roomId", async (req, res) => {
+  const { roomId } = req.params;
+  const rooms = await db.select().from(roomsTable).where(eq(roomsTable.id, roomId)).limit(1);
+  if (!rooms.length) return res.status(404).json({ error: "Room not found" });
+  const r = rooms[0];
+  return res.json({
+    roomId: r.id,
+    stranger1Id: r.stranger1Id,
+    stranger2Id: r.stranger2Id,
+    stranger1Name: r.stranger1Name,
+    stranger2Name: r.stranger2Name,
+    startedAt: r.startedAt.toISOString(),
+    endedAt: r.endedAt ? r.endedAt.toISOString() : null,
+  });
+});
 
 router.get("/:roomId/messages", async (req, res) => {
   const { roomId } = req.params;
@@ -34,9 +50,7 @@ router.post("/:roomId/messages", async (req, res) => {
   }
 
   const strangerRows = await db.select().from(strangersTable).where(eq(strangersTable.id, strangerId)).limit(1);
-  if (strangerRows.length === 0) {
-    return res.status(404).json({ error: "Stranger not found" });
-  }
+  if (!strangerRows.length) return res.status(404).json({ error: "Stranger not found" });
   const stranger = strangerRows[0];
 
   const messageId = randomUUID();
@@ -48,7 +62,6 @@ router.post("/:roomId/messages", async (req, res) => {
     content: content.trim(),
   }).returning();
 
-  // Update message count
   await db
     .update(strangersTable)
     .set({ totalMessages: stranger.totalMessages + 1 })
@@ -70,7 +83,6 @@ router.post("/:roomId/end", async (req, res) => {
     .update(roomsTable)
     .set({ endedAt: new Date() })
     .where(eq(roomsTable.id, roomId));
-
   return res.json({ success: true });
 });
 

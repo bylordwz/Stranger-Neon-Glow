@@ -68,6 +68,16 @@ export interface Conversation {
   endedAt?: string | null;
 }
 
+export interface RoomInfo {
+  roomId: string;
+  stranger1Id: string;
+  stranger2Id: string;
+  stranger1Name: string;
+  stranger2Name: string;
+  startedAt: string;
+  endedAt?: string | null;
+}
+
 export interface SuccessResponse {
   success: boolean;
 }
