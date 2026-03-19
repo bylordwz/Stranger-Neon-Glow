@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, messagesTable, roomsTable, strangersTable } from "@workspace/db";
+import { db, messagesTable, roomsTable, strangersTable, reportsTable } from "@workspace/db";
 import { eq, asc } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
@@ -53,9 +53,8 @@ router.post("/:roomId/messages", async (req, res) => {
   if (!strangerRows.length) return res.status(404).json({ error: "Stranger not found" });
   const stranger = strangerRows[0];
 
-  const messageId = randomUUID();
   const [message] = await db.insert(messagesTable).values({
-    id: messageId,
+    id: randomUUID(),
     roomId,
     strangerId,
     strangerName: stranger.name,
@@ -79,11 +78,34 @@ router.post("/:roomId/messages", async (req, res) => {
 
 router.post("/:roomId/end", async (req, res) => {
   const { roomId } = req.params;
-  await db
-    .update(roomsTable)
-    .set({ endedAt: new Date() })
-    .where(eq(roomsTable.id, roomId));
+  await db.update(roomsTable).set({ endedAt: new Date() }).where(eq(roomsTable.id, roomId));
   return res.json({ success: true });
+});
+
+router.post("/:roomId/report", async (req, res) => {
+  const { roomId } = req.params;
+  const { reporterStrangerId, reason } = req.body as { reporterStrangerId: string; reason: string };
+
+  if (!reporterStrangerId || !reason?.trim()) {
+    return res.status(400).json({ error: "reporterStrangerId and reason required" });
+  }
+
+  const rooms = await db.select().from(roomsTable).where(eq(roomsTable.id, roomId)).limit(1);
+  if (!rooms.length) return res.status(404).json({ error: "Room not found" });
+  const room = rooms[0];
+
+  const reportedStrangerId =
+    room.stranger1Id === reporterStrangerId ? room.stranger2Id : room.stranger1Id;
+
+  await db.insert(reportsTable).values({
+    id: randomUUID(),
+    roomId,
+    reporterStrangerId,
+    reportedStrangerId,
+    reason: reason.trim(),
+  });
+
+  return res.status(201).json({ success: true });
 });
 
 export default router;

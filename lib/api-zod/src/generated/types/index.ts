@@ -16,6 +16,7 @@ export * from "./leaveQueueRequest";
 export * from "./message";
 export * from "./queueResult";
 export * from "./queueResultStatus";
+export * from "./reportRequest";
 export * from "./roomInfo";
 export * from "./sendMessageRequest";
 export * from "./session";

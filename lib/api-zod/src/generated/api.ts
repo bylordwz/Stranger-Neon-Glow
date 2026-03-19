@@ -32,6 +32,8 @@ export const CreateSessionResponse = zod.object({
  */
 export const JoinQueueBody = zod.object({
   strangerId: zod.string(),
+  aliasLang: zod.string().nullish(),
+  isPremium: zod.boolean().nullish(),
 });
 
 export const JoinQueueResponse = zod.object({
@@ -95,6 +97,18 @@ export const SendMessageParams = zod.object({
 export const SendMessageBody = zod.object({
   strangerId: zod.string(),
   content: zod.string(),
+});
+
+/**
+ * @summary Report a conversation
+ */
+export const ReportConversationParams = zod.object({
+  roomId: zod.coerce.string(),
+});
+
+export const ReportConversationBody = zod.object({
+  reporterStrangerId: zod.string(),
+  reason: zod.string(),
 });
 
 /**

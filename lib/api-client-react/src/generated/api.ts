@@ -26,6 +26,7 @@ import type {
   LeaveQueueRequest,
   Message,
   QueueResult,
+  ReportRequest,
   RoomInfo,
   SendMessageRequest,
   Session,
@@ -633,6 +634,93 @@ export const useSendMessage = <
   TContext
 > => {
   return useMutation(getSendMessageMutationOptions(options));
+};
+
+/**
+ * @summary Report a conversation
+ */
+export const getReportConversationUrl = (roomId: string) => {
+  return `/api/rooms/${roomId}/report`;
+};
+
+export const reportConversation = async (
+  roomId: string,
+  reportRequest: ReportRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getReportConversationUrl(roomId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(reportRequest),
+  });
+};
+
+export const getReportConversationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reportConversation>>,
+    TError,
+    { roomId: string; data: BodyType<ReportRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reportConversation>>,
+  TError,
+  { roomId: string; data: BodyType<ReportRequest> },
+  TContext
+> => {
+  const mutationKey = ["reportConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reportConversation>>,
+    { roomId: string; data: BodyType<ReportRequest> }
+  > = (props) => {
+    const { roomId, data } = props ?? {};
+
+    return reportConversation(roomId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReportConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reportConversation>>
+>;
+export type ReportConversationMutationBody = BodyType<ReportRequest>;
+export type ReportConversationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Report a conversation
+ */
+export const useReportConversation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reportConversation>>,
+    TError,
+    { roomId: string; data: BodyType<ReportRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reportConversation>>,
+  TError,
+  { roomId: string; data: BodyType<ReportRequest> },
+  TContext
+> => {
+  return useMutation(getReportConversationMutationOptions(options));
 };
 
 /**

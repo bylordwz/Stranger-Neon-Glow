@@ -8,4 +8,6 @@
 
 export interface JoinQueueRequest {
   strangerId: string;
+  aliasLang?: string | null;
+  isPremium?: boolean | null;
 }

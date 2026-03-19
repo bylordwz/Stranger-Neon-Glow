@@ -21,6 +21,8 @@ export interface Session {
 
 export interface JoinQueueRequest {
   strangerId: string;
+  aliasLang?: string | null;
+  isPremium?: boolean | null;
 }
 
 export interface LeaveQueueRequest {
@@ -76,6 +78,11 @@ export interface RoomInfo {
   stranger2Name: string;
   startedAt: string;
   endedAt?: string | null;
+}
+
+export interface ReportRequest {
+  reporterStrangerId: string;
+  reason: string;
 }
 
 export interface SuccessResponse {

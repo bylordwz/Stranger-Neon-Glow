@@ -216,7 +216,7 @@ router.post("/session", async (req, res) => {
 
   const strangerId = randomUUID();
   const strangerName = generateStrangerName(language);
-  await db.insert(strangersTable).values({ id: strangerId, name: strangerName });
+  await db.insert(strangersTable).values({ id: strangerId, name: strangerName, language: language });
 
   return res.json({ strangerId, strangerName });
 });

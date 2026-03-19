@@ -149,6 +149,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
 
+  /rooms/{roomId}/report:
+    post:
+      operationId: reportConversation
+      tags: [chat]
+      summary: Report a conversation
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+      responses:
+        "201":
+          description: Report submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
   /rooms/{roomId}/end:
     post:
       operationId: endConversation
@@ -231,6 +256,12 @@ components:
       properties:
         strangerId:
           type: string
+        aliasLang:
+          type: string
+          nullable: true
+        isPremium:
+          type: boolean
+          nullable: true
       required:
         - strangerId
 
@@ -347,6 +378,17 @@ components:
         - stranger1Name
         - stranger2Name
         - startedAt
+
+    ReportRequest:
+      type: object
+      properties:
+        reporterStrangerId:
+          type: string
+        reason:
+          type: string
+      required:
+        - reporterStrangerId
+        - reason
 
     SuccessResponse:
       type: object
