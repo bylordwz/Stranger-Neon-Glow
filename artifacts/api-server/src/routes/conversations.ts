@@ -1,20 +1,23 @@
 import { Router, type IRouter } from "express";
-import { db, roomsTable, messagesTable, strangersTable } from "@workspace/db";
-import { eq, or, desc, count } from "drizzle-orm";
+import { db, roomsTable, messagesTable } from "@workspace/db";
+import { eq, or, desc, count, and } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 router.get("/", async (req, res) => {
   const { strangerId } = req.query as { strangerId: string };
+  if (!strangerId) return res.status(400).json({ error: "strangerId required" });
 
-  if (!strangerId) {
-    return res.status(400).json({ error: "strangerId required" });
-  }
-
+  // Only return conversations where isSaved = true (both parties voted to save)
   const rooms = await db
     .select()
     .from(roomsTable)
-    .where(or(eq(roomsTable.stranger1Id, strangerId), eq(roomsTable.stranger2Id, strangerId)))
+    .where(
+      and(
+        or(eq(roomsTable.stranger1Id, strangerId), eq(roomsTable.stranger2Id, strangerId)),
+        eq(roomsTable.isSaved, true)
+      )
+    )
     .orderBy(desc(roomsTable.startedAt));
 
   const conversations = await Promise.all(

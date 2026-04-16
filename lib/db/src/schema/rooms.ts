@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -10,6 +10,10 @@ export const roomsTable = pgTable("rooms", {
   stranger2Name: text("stranger2_name").notNull(),
   startedAt: timestamp("started_at").notNull().defaultNow(),
   endedAt: timestamp("ended_at"),
+  // Continue-vote system (both must press to save chat to messages)
+  continueVote1: boolean("continue_vote1").notNull().default(false),
+  continueVote2: boolean("continue_vote2").notNull().default(false),
+  isSaved: boolean("is_saved").notNull().default(false),
 });
 
 export const insertRoomSchema = createInsertSchema(roomsTable).omit({ startedAt: true });

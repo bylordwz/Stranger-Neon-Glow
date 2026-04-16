@@ -14,4 +14,7 @@ export interface RoomInfo {
   stranger2Name: string;
   startedAt: string;
   endedAt?: string | null;
+  continueVote1: boolean;
+  continueVote2: boolean;
+  isSaved: boolean;
 }

@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from "react";
-import { MessageCircle, User, Shield, Activity, RefreshCw, Check, Pencil } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { MessageCircle, User, Shield, Activity, RefreshCw, Check, Pencil, Star, Globe } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { NeonButton } from "@/components/ui/NeonButton";
-import { useGetConversations, useCreateSession, getGetConversationsQueryKey } from "@workspace/api-client-react";
+import { useGetConversations, useCreateSession, useGetProfile, getGetConversationsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
-import { Lang } from "@/i18n/translations";
 
 const AVATAR_COLORS = [
   { label: "Cyan", value: "#00d4ff", shadow: "rgba(0,212,255,0.6)" },
@@ -15,6 +14,26 @@ const AVATAR_COLORS = [
   { label: "Teal", value: "#22d3ee", shadow: "rgba(34,211,238,0.6)" },
   { label: "Pink", value: "#f472b6", shadow: "rgba(244,114,182,0.6)" },
   { label: "Yellow", value: "#fbbf24", shadow: "rgba(251,191,36,0.6)" },
+];
+
+const UI_LANGUAGES = [
+  { code: "tr", flag: "🇹🇷", name: "Türkçe" },
+  { code: "en", flag: "🇬🇧", name: "English" },
+  { code: "de", flag: "🇩🇪", name: "Deutsch" },
+  { code: "fr", flag: "🇫🇷", name: "Français" },
+  { code: "es", flag: "🇪🇸", name: "Español" },
+  { code: "it", flag: "🇮🇹", name: "Italiano" },
+  { code: "pt", flag: "🇧🇷", name: "Português" },
+  { code: "ru", flag: "🇷🇺", name: "Русский" },
+  { code: "ar", flag: "🇸🇦", name: "العربية" },
+  { code: "ja", flag: "🇯🇵", name: "日本語" },
+  { code: "zh", flag: "🇨🇳", name: "中文" },
+  { code: "ko", flag: "🇰🇷", name: "한국어" },
+  { code: "hi", flag: "🇮🇳", name: "हिंदी" },
+  { code: "id", flag: "🇮🇩", name: "Indonesia" },
+  { code: "nl", flag: "🇳🇱", name: "Nederlands" },
+  { code: "pl", flag: "🇵🇱", name: "Polski" },
+  { code: "sv", flag: "🇸🇪", name: "Svenska" },
 ];
 
 const AVATAR_COLOR_KEY = "familiar_stranger_avatar_color";
@@ -36,8 +55,16 @@ export default function SettingsTab() {
     query: { enabled: !!session?.strangerId, queryKey: getGetConversationsQueryKey(convParams) },
   });
 
+  const { data: profile } = useGetProfile(
+    { strangerId: session?.strangerId || "" },
+    { query: { enabled: !!session?.strangerId, queryKey: ["getProfile", session?.strangerId ?? ""] } }
+  );
+
   const totalConversations = conversations?.length || 0;
   const totalMessages = conversations?.reduce((acc, curr) => acc + curr.messageCount, 0) || 0;
+
+  const ratingScore = profile?.ratingScore ?? 0;
+  const ratingCount = profile?.ratingCount ?? 0;
 
   useEffect(() => {
     const found = AVATAR_COLORS.find((c) => c.value === avatarColor);
@@ -79,20 +106,17 @@ export default function SettingsTab() {
     }
   };
 
+  const currentLang = useMemo(() => UI_LANGUAGES.find((l) => l.code === language) ?? UI_LANGUAGES[1], [language]);
   const displayName = nickname || session?.strangerName || "";
 
   return (
     <div className="flex-1 flex flex-col p-4 w-full max-w-md mx-auto overflow-y-auto pb-28">
       {/* Avatar + Name */}
-      <div className="flex flex-col items-center mt-6 mb-8">
+      <div className="flex flex-col items-center mt-6 mb-6">
         <div className="relative mb-4">
           <div
             className="w-24 h-24 rounded-full flex items-center justify-center border-2 transition-all duration-300"
-            style={{
-              borderColor: avatarColor,
-              boxShadow: `0 0 24px ${avatarShadow}, 0 0 60px ${avatarShadow}33`,
-              background: `radial-gradient(circle at 30% 30%, ${avatarColor}22, transparent 70%)`,
-            }}
+            style={{ borderColor: avatarColor, boxShadow: `0 0 24px ${avatarShadow}, 0 0 60px ${avatarShadow}33`, background: `radial-gradient(circle at 30% 30%, ${avatarColor}22, transparent 70%)` }}
           >
             <User className="w-10 h-10" style={{ color: avatarColor }} />
           </div>
@@ -116,18 +140,13 @@ export default function SettingsTab() {
               className="bg-card/50 border border-white/20 rounded-lg px-3 py-1.5 text-sm text-foreground focus:outline-none focus:border-primary/60 w-44 text-center font-mono"
               placeholder={t("settings.nicknamePlaceholder")}
             />
-            <button
-              onClick={handleSaveNickname}
-              className="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center"
-            >
+            <button onClick={handleSaveNickname} className="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center">
               <Check className="w-4 h-4 text-primary" />
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2 mt-1 cursor-pointer group" onClick={handleStartEditNickname}>
-            <h2 className="text-xl font-bold text-foreground font-mono group-hover:text-primary transition-colors">
-              {displayName}
-            </h2>
+            <h2 className="text-xl font-bold text-foreground font-mono group-hover:text-primary transition-colors">{displayName}</h2>
             <Pencil className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
           </div>
         )}
@@ -139,41 +158,52 @@ export default function SettingsTab() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <GlassCard className="p-4 flex flex-col items-center justify-center text-center border-white/10">
-          <Activity className="w-5 h-5 mb-2 opacity-80" style={{ color: "#ff6b35" }} />
-          <span className="text-2xl font-bold text-foreground">{totalConversations}</span>
-          <span className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5">{t("settings.connections")}</span>
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        <GlassCard className="p-3 flex flex-col items-center justify-center text-center border-white/10">
+          <Activity className="w-4 h-4 mb-1.5 opacity-80" style={{ color: "#ff6b35" }} />
+          <span className="text-xl font-bold text-foreground">{totalConversations}</span>
+          <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">{t("settings.connections")}</span>
         </GlassCard>
-        <GlassCard className="p-4 flex flex-col items-center justify-center text-center border-white/10">
-          <MessageCircle className="w-5 h-5 mb-2 opacity-80" style={{ color: "#00d4ff" }} />
-          <span className="text-2xl font-bold text-foreground">{totalMessages}</span>
-          <span className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5">{t("settings.exchanges")}</span>
+        <GlassCard className="p-3 flex flex-col items-center justify-center text-center border-white/10">
+          <MessageCircle className="w-4 h-4 mb-1.5 opacity-80" style={{ color: "#00d4ff" }} />
+          <span className="text-xl font-bold text-foreground">{totalMessages}</span>
+          <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">{t("settings.exchanges")}</span>
+        </GlassCard>
+        <GlassCard className="p-3 flex flex-col items-center justify-center text-center border-white/10">
+          <Star className="w-4 h-4 mb-1.5 opacity-80" style={{ color: "#fbbf24", fill: ratingCount > 0 ? "#fbbf24" : "none" }} />
+          <span className="text-xl font-bold text-foreground">
+            {ratingCount > 0 ? `${ratingScore}` : "—"}
+          </span>
+          <span className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">
+            {ratingCount > 0 ? `${t("settings.ratingScore")}/100` : t("settings.noRating")}
+          </span>
+          {ratingCount > 0 && (
+            <span className="text-[9px] text-muted-foreground/60 mt-0.5">{ratingCount} {t("settings.ratingVotes")}</span>
+          )}
         </GlassCard>
       </div>
 
       {/* Language Switcher */}
       <GlassCard className="p-4 mb-4 border-white/10">
-        <h3 className="text-sm font-semibold text-foreground mb-3">{t("settings.language")}</h3>
-        <div className="flex gap-2">
-          {(["tr", "en"] as Lang[]).map((lang) => (
+        <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+          <Globe className="w-4 h-4 text-primary" />
+          {t("settings.language")}
+        </h3>
+        <div className="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-1">
+          {UI_LANGUAGES.map((lang) => (
             <button
-              key={lang}
-              onClick={() => setLanguage(lang)}
+              key={lang.code}
+              onClick={() => setLanguage(lang.code)}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-medium transition-all duration-200",
-                language === lang
-                  ? lang === "tr"
-                    ? "text-accent border border-accent/40 bg-accent/10"
-                    : "text-primary border border-primary/40 bg-primary/10"
+                "flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 text-left",
+                language === lang.code
+                  ? "text-primary border border-primary/40 bg-primary/10"
                   : "text-muted-foreground border border-white/8 bg-white/3 hover:border-white/15"
               )}
             >
-              <span className="text-base">{lang === "tr" ? "🇹🇷" : "🇬🇧"}</span>
-              <span>{lang === "tr" ? "Türkçe" : "English"}</span>
-              {language === lang && (
-                <Check className="w-3.5 h-3.5 ml-auto" style={{ color: lang === "tr" ? "#ff6b35" : "#00d4ff" }} />
-              )}
+              <span className="text-base shrink-0">{lang.flag}</span>
+              <span className="truncate text-xs">{lang.name}</span>
+              {language === lang.code && <Check className="w-3 h-3 ml-auto shrink-0 text-primary" />}
             </button>
           ))}
         </div>

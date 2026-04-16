@@ -204,6 +204,25 @@ function generateStrangerName(language: string): string {
   return `${a}${n}_${num}`;
 }
 
+router.get("/profile", async (req, res) => {
+  const { strangerId } = req.query as { strangerId: string };
+  if (!strangerId) return res.status(400).json({ error: "strangerId required" });
+
+  const rows = await db.select().from(strangersTable).where(eq(strangersTable.id, strangerId)).limit(1);
+  if (!rows.length) return res.status(404).json({ error: "Not found" });
+  const s = rows[0];
+
+  const ratingScore = s.ratingCount > 0 ? Math.round((s.ratingTotal / (s.ratingCount * 5)) * 100) : null;
+
+  return res.json({
+    strangerId: s.id,
+    name: s.name,
+    ratingTotal: s.ratingTotal,
+    ratingCount: s.ratingCount,
+    ratingScore: ratingScore ?? 0,
+  });
+});
+
 router.post("/session", async (req, res) => {
   const { existingStrangerId, language = "en" } = req.body as { existingStrangerId?: string; language?: string };
 

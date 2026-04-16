@@ -68,6 +68,9 @@ export const GetRoomInfoResponse = zod.object({
   stranger2Name: zod.string(),
   startedAt: zod.string(),
   endedAt: zod.string().nullish(),
+  continueVote1: zod.boolean(),
+  continueVote2: zod.boolean(),
+  isSaved: zod.boolean(),
 });
 
 /**
@@ -100,6 +103,34 @@ export const SendMessageBody = zod.object({
 });
 
 /**
+ * @summary Vote to continue or close a conversation after the timer
+ */
+export const VoteConversationParams = zod.object({
+  roomId: zod.coerce.string(),
+});
+
+export const VoteConversationBody = zod.object({
+  strangerId: zod.string(),
+  vote: zod.enum(["continue", "close"]),
+});
+
+export const VoteConversationResponse = zod.object({
+  result: zod.enum(["closed", "waiting", "saved"]),
+});
+
+/**
+ * @summary Rate the other stranger 0-5 stars after chat
+ */
+export const RateConversationParams = zod.object({
+  roomId: zod.coerce.string(),
+});
+
+export const RateConversationBody = zod.object({
+  raterStrangerId: zod.string(),
+  score: zod.number(),
+});
+
+/**
  * @summary Report a conversation
  */
 export const ReportConversationParams = zod.object({
@@ -124,6 +155,21 @@ export const EndConversationBody = zod.object({
 
 export const EndConversationResponse = zod.object({
   success: zod.boolean(),
+});
+
+/**
+ * @summary Get stranger profile with rating info
+ */
+export const GetProfileQueryParams = zod.object({
+  strangerId: zod.coerce.string(),
+});
+
+export const GetProfileResponse = zod.object({
+  strangerId: zod.string(),
+  name: zod.string(),
+  ratingTotal: zod.number(),
+  ratingCount: zod.number(),
+  ratingScore: zod.number().describe("Score out of 100"),
 });
 
 /**

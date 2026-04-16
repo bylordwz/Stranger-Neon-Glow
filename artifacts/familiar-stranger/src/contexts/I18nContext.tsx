@@ -1,34 +1,33 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
-import translations, { Lang, TranslationKey } from "@/i18n/translations";
+import { getTranslation } from "@/i18n/translations";
 
 const LANG_KEY = "familiar_stranger_lang";
 
-function detectLang(): Lang {
-  const stored = localStorage.getItem(LANG_KEY) as Lang | null;
-  if (stored === "tr" || stored === "en") return stored;
-  return navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
+function detectLang(): string {
+  const stored = localStorage.getItem(LANG_KEY);
+  if (stored) return stored;
+  const browser = navigator.language.split("-")[0].toLowerCase();
+  return browser || "en";
 }
 
 interface I18nContextType {
-  language: Lang;
-  setLanguage: (lang: Lang) => void;
-  t: (key: TranslationKey) => string;
+  language: string;
+  setLanguage: (lang: string) => void;
+  t: (key: string) => string;
 }
 
 const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLangState] = useState<Lang>(detectLang);
+  const [language, setLangState] = useState<string>(detectLang);
 
-  const setLanguage = useCallback((lang: Lang) => {
+  const setLanguage = useCallback((lang: string) => {
     localStorage.setItem(LANG_KEY, lang);
     setLangState(lang);
   }, []);
 
   const t = useCallback(
-    (key: TranslationKey): string => {
-      return (translations[language] as Record<string, string>)[key] ?? (translations.en as Record<string, string>)[key] ?? key;
-    },
+    (key: string): string => getTranslation(language, key),
     [language]
   );
 

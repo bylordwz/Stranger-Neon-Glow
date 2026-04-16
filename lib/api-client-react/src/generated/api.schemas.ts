@@ -78,6 +78,49 @@ export interface RoomInfo {
   stranger2Name: string;
   startedAt: string;
   endedAt?: string | null;
+  continueVote1: boolean;
+  continueVote2: boolean;
+  isSaved: boolean;
+}
+
+export type VoteRequestVote =
+  (typeof VoteRequestVote)[keyof typeof VoteRequestVote];
+
+export const VoteRequestVote = {
+  continue: "continue",
+  close: "close",
+} as const;
+
+export interface VoteRequest {
+  strangerId: string;
+  vote: VoteRequestVote;
+}
+
+export type VoteResultResult =
+  (typeof VoteResultResult)[keyof typeof VoteResultResult];
+
+export const VoteResultResult = {
+  closed: "closed",
+  waiting: "waiting",
+  saved: "saved",
+} as const;
+
+export interface VoteResult {
+  result: VoteResultResult;
+}
+
+export interface RateRequest {
+  raterStrangerId: string;
+  score: number;
+}
+
+export interface ProfileResponse {
+  strangerId: string;
+  name: string;
+  ratingTotal: number;
+  ratingCount: number;
+  /** Score out of 100 */
+  ratingScore: number;
 }
 
 export interface ReportRequest {
@@ -88,6 +131,10 @@ export interface ReportRequest {
 export interface SuccessResponse {
   success: boolean;
 }
+
+export type GetProfileParams = {
+  strangerId: string;
+};
 
 export type GetConversationsParams = {
   strangerId: string;

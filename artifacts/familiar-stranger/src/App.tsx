@@ -9,6 +9,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/Landing";
 import AppLayout from "@/pages/AppLayout";
 import ChatRoom from "@/pages/ChatRoom";
+import AdminPage from "@/pages/AdminPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/" component={Landing} />
       <Route path="/app" component={AppLayout} />
       <Route path="/chat/:roomId" component={ChatRoom} />
+      <Route path="/adminpnl" component={AdminPage} />
       <Route component={NotFound} />
     </Switch>
   );

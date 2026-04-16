@@ -21,16 +21,21 @@ import type {
   CreateSessionRequest,
   EndConversationRequest,
   GetConversationsParams,
+  GetProfileParams,
   HealthStatus,
   JoinQueueRequest,
   LeaveQueueRequest,
   Message,
+  ProfileResponse,
   QueueResult,
+  RateRequest,
   ReportRequest,
   RoomInfo,
   SendMessageRequest,
   Session,
   SuccessResponse,
+  VoteRequest,
+  VoteResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -637,6 +642,180 @@ export const useSendMessage = <
 };
 
 /**
+ * @summary Vote to continue or close a conversation after the timer
+ */
+export const getVoteConversationUrl = (roomId: string) => {
+  return `/api/rooms/${roomId}/vote`;
+};
+
+export const voteConversation = async (
+  roomId: string,
+  voteRequest: VoteRequest,
+  options?: RequestInit,
+): Promise<VoteResult> => {
+  return customFetch<VoteResult>(getVoteConversationUrl(roomId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(voteRequest),
+  });
+};
+
+export const getVoteConversationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteConversation>>,
+    TError,
+    { roomId: string; data: BodyType<VoteRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voteConversation>>,
+  TError,
+  { roomId: string; data: BodyType<VoteRequest> },
+  TContext
+> => {
+  const mutationKey = ["voteConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voteConversation>>,
+    { roomId: string; data: BodyType<VoteRequest> }
+  > = (props) => {
+    const { roomId, data } = props ?? {};
+
+    return voteConversation(roomId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoteConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voteConversation>>
+>;
+export type VoteConversationMutationBody = BodyType<VoteRequest>;
+export type VoteConversationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Vote to continue or close a conversation after the timer
+ */
+export const useVoteConversation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voteConversation>>,
+    TError,
+    { roomId: string; data: BodyType<VoteRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voteConversation>>,
+  TError,
+  { roomId: string; data: BodyType<VoteRequest> },
+  TContext
+> => {
+  return useMutation(getVoteConversationMutationOptions(options));
+};
+
+/**
+ * @summary Rate the other stranger 0-5 stars after chat
+ */
+export const getRateConversationUrl = (roomId: string) => {
+  return `/api/rooms/${roomId}/rate`;
+};
+
+export const rateConversation = async (
+  roomId: string,
+  rateRequest: RateRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getRateConversationUrl(roomId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(rateRequest),
+  });
+};
+
+export const getRateConversationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rateConversation>>,
+    TError,
+    { roomId: string; data: BodyType<RateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rateConversation>>,
+  TError,
+  { roomId: string; data: BodyType<RateRequest> },
+  TContext
+> => {
+  const mutationKey = ["rateConversation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rateConversation>>,
+    { roomId: string; data: BodyType<RateRequest> }
+  > = (props) => {
+    const { roomId, data } = props ?? {};
+
+    return rateConversation(roomId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RateConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rateConversation>>
+>;
+export type RateConversationMutationBody = BodyType<RateRequest>;
+export type RateConversationMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Rate the other stranger 0-5 stars after chat
+ */
+export const useRateConversation = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rateConversation>>,
+    TError,
+    { roomId: string; data: BodyType<RateRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rateConversation>>,
+  TError,
+  { roomId: string; data: BodyType<RateRequest> },
+  TContext
+> => {
+  return useMutation(getRateConversationMutationOptions(options));
+};
+
+/**
  * @summary Report a conversation
  */
 export const getReportConversationUrl = (roomId: string) => {
@@ -809,6 +988,100 @@ export const useEndConversation = <
 > => {
   return useMutation(getEndConversationMutationOptions(options));
 };
+
+/**
+ * @summary Get stranger profile with rating info
+ */
+export const getGetProfileUrl = (params: GetProfileParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/auth/profile?${stringifiedParams}`
+    : `/api/auth/profile`;
+};
+
+export const getProfile = async (
+  params: GetProfileParams,
+  options?: RequestInit,
+): Promise<ProfileResponse> => {
+  return customFetch<ProfileResponse>(getGetProfileUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetProfileQueryKey = (params?: GetProfileParams) => {
+  return [`/api/auth/profile`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetProfileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetProfileParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProfile>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProfileQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfile>>> = ({
+    signal,
+  }) => getProfile(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProfile>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetProfileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProfile>>
+>;
+export type GetProfileQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get stranger profile with rating info
+ */
+
+export function useGetProfile<
+  TData = Awaited<ReturnType<typeof getProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetProfileParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProfile>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetProfileQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get all past conversations for a stranger

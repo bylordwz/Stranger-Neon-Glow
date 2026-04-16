@@ -25,9 +25,9 @@ export default function AppLayout() {
   if (isLoading || !session) return null;
 
   const tabs = [
-    { id: "discover" as TabId, icon: Radar, labelKey: "tab.discover" as const },
-    { id: "messages" as TabId, icon: MessageCircle, labelKey: "tab.messages" as const },
-    { id: "settings" as TabId, icon: Settings2, labelKey: "tab.settings" as const },
+    { id: "discover" as TabId, icon: Radar, labelKey: "tab.discover" },
+    { id: "messages" as TabId, icon: MessageCircle, labelKey: "tab.messages" },
+    { id: "settings" as TabId, icon: Settings2, labelKey: "tab.settings" },
   ];
 
   const renderTab = () => {
@@ -56,8 +56,16 @@ export default function AppLayout() {
             {t("header.brand")}
           </span>
         </div>
-        <div className="text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-muted-foreground font-mono truncate max-w-[140px]">
-          {session.strangerName}
+
+        <div className="flex items-center gap-2">
+          {/* Status badge — always "Available" in AppLayout (user is not in a chat) */}
+          <div className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-full font-medium" style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.2)", color: "#22c55e" }}>
+            <span className="w-1.5 h-1.5 rounded-full bg-current" />
+            {t("chat.statusAvailable")}
+          </div>
+          <div className="text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-muted-foreground font-mono truncate max-w-[100px]">
+            {session.strangerName}
+          </div>
         </div>
       </header>
 
@@ -114,17 +122,8 @@ export default function AppLayout() {
                     transition={{ type: "spring", stiffness: 500, damping: 35 }}
                   />
                 )}
-                <Icon
-                  className="w-5 h-5 mb-0.5 z-10"
-                  style={
-                    isActive
-                      ? { filter: `drop-shadow(0 0 6px ${activeColor}cc)`, color: activeColor }
-                      : undefined
-                  }
-                />
-                <span className="z-10" style={isActive ? { color: activeColor } : undefined}>
-                  {t(tab.labelKey)}
-                </span>
+                <Icon className="w-5 h-5 mb-0.5 z-10" style={isActive ? { filter: `drop-shadow(0 0 6px ${activeColor}cc)`, color: activeColor } : undefined} />
+                <span className="z-10" style={isActive ? { color: activeColor } : undefined}>{t(tab.labelKey)}</span>
               </button>
             );
           })}
