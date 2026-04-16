@@ -4,18 +4,22 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { I18nProvider } from "@/contexts/I18nContext";
+import { useState, useCallback } from "react";
 import NotFound from "@/pages/not-found";
 
 import Landing from "@/pages/Landing";
 import AppLayout from "@/pages/AppLayout";
 import ChatRoom from "@/pages/ChatRoom";
 import AdminPage from "@/pages/AdminPage";
+import SplashScreen from "@/pages/SplashScreen";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { retry: 1, refetchOnWindowFocus: false },
   },
 });
+
+const SPLASH_KEY = "familiar_stranger_splash_done";
 
 function Router() {
   return (
@@ -30,6 +34,16 @@ function Router() {
 }
 
 function App() {
+  // Show splash only once per session
+  const [splashDone, setSplashDone] = useState(() => {
+    return sessionStorage.getItem(SPLASH_KEY) === "1";
+  });
+
+  const handleSplashDone = useCallback(() => {
+    sessionStorage.setItem(SPLASH_KEY, "1");
+    setSplashDone(true);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
@@ -57,6 +71,9 @@ function App() {
                       "0 0 0 1px rgba(255,255,255,0.05), 0 32px 80px rgba(0,0,0,0.9), 0 0 60px rgba(0,212,255,0.03)",
                   }}
                 >
+                  {/* Splash screen shown on first load of session */}
+                  {!splashDone && <SplashScreen onDone={handleSplashDone} />}
+
                   <Router />
                 </div>
               </div>

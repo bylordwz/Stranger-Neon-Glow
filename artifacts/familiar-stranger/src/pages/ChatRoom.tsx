@@ -54,7 +54,19 @@ export default function ChatRoom() {
 
   const ratedKey = `familiar_stranger_rated_${roomId}`;
 
-  const { data: roomInfo, refetch: refetchRoom } = useGetRoomInfo(roomId, {
+  const navigateHome = (delay = 0) => {
+    setTimeout(() => setLocation("/app"), delay);
+  };
+
+  const openRatingOrHome = () => {
+    if (!localStorage.getItem(ratedKey)) {
+      setRatingOpen(true);
+    } else {
+      navigateHome(400);
+    }
+  };
+
+  const { data: roomInfo } = useGetRoomInfo(roomId, {
     query: {
       enabled: !!roomId,
       queryKey: getGetRoomInfoQueryKey(roomId),
@@ -74,40 +86,51 @@ export default function ChatRoom() {
     mutation: { onSuccess: () => { setContent(""); refetchMessages(); } },
   });
 
+  // End chat (AlertTriangle button)
   const endChatMutation = useEndConversation({
     mutation: {
-      onSuccess: () => {
-        if (!localStorage.getItem(ratedKey)) setRatingOpen(true);
-      },
+      onSuccess: () => openRatingOrHome(),
     },
   });
 
+  // Vote continue / close
   const voteMutation = useVoteConversation({
     mutation: {
       onSuccess: (data) => {
         if (data.result === "saved") {
+          // Both voted continue → stay in chat, close modal
           setVoteStatus("saved");
-          setTimeout(() => { setVoteModalOpen(false); setVoteStatus("idle"); }, 2500);
+          setTimeout(() => {
+            setVoteModalOpen(false);
+            setVoteStatus("idle");
+          }, 2000);
         } else if (data.result === "waiting") {
           setVoteStatus("waiting");
         } else if (data.result === "closed") {
-          setVoteStatus("ended");
-          if (!localStorage.getItem(ratedKey)) setRatingOpen(true);
+          // I pressed Close → leave vote modal, show rating
+          setVoteModalOpen(false);
+          setMyVote(null);
+          openRatingOrHome();
         }
       },
     },
   });
 
+  // Rating
   const rateMutation = useRateConversation({
     mutation: {
       onSuccess: () => {
         setRatingSubmitted(true);
         localStorage.setItem(ratedKey, "1");
-        setTimeout(() => setRatingOpen(false), 1500);
+        setTimeout(() => {
+          setRatingOpen(false);
+          navigateHome(300);
+        }, 1500);
       },
     },
   });
 
+  // Report
   const reportMutation = useReportConversation({
     mutation: {
       onSuccess: () => {
@@ -117,7 +140,7 @@ export default function ChatRoom() {
     },
   });
 
-  // Timer: count down from startedAt
+  // Timer: count down from room.startedAt
   useEffect(() => {
     if (!roomInfo?.startedAt) return;
     const startedAt = new Date(roomInfo.startedAt).getTime();
@@ -134,20 +157,26 @@ export default function ChatRoom() {
     return () => { if (timerIntervalRef.current) clearInterval(timerIntervalRef.current); };
   }, [roomInfo?.startedAt]);
 
-  // Watch for partner's vote (if we already voted continue)
+  // Watch for partner's vote while we are waiting
   useEffect(() => {
     if (myVote !== "continue") return;
     if (roomInfo?.isSaved) {
       setVoteStatus("saved");
-      setTimeout(() => { setVoteModalOpen(false); setVoteStatus("idle"); }, 2500);
+      setTimeout(() => {
+        setVoteModalOpen(false);
+        setVoteStatus("idle");
+      }, 2000);
     } else if (roomInfo?.endedAt) {
-      setVoteStatus("ended");
+      // Partner voted Close
+      setVoteModalOpen(false);
+      setMyVote(null);
+      openRatingOrHome();
     }
   }, [roomInfo?.isSaved, roomInfo?.endedAt, myVote]);
 
-  // Show rating when chat ends (not already rated)
+  // Show rating when chat ends (e.g. room polling detects endedAt)
   useEffect(() => {
-    if (roomInfo?.endedAt && !localStorage.getItem(ratedKey) && !ratingOpen && !ratingSubmitted) {
+    if (roomInfo?.endedAt && !voteModalOpen && !ratingOpen && !ratingSubmitted && !localStorage.getItem(ratedKey)) {
       setRatingOpen(true);
     }
   }, [roomInfo?.endedAt]);
@@ -161,12 +190,12 @@ export default function ChatRoom() {
   const isStranger1 = roomInfo?.stranger1Id === session.strangerId;
   const myVoteField = isStranger1 ? roomInfo?.continueVote1 : roomInfo?.continueVote2;
 
-  const matchedName = roomInfo
-    ? (isStranger1 ? roomInfo.stranger2Name : roomInfo.stranger1Name)
-    : messages?.find((m) => m.strangerId !== session.strangerId)?.strangerName ?? t("chat.unknown");
+  const matchedName =
+    roomInfo
+      ? (isStranger1 ? roomInfo.stranger2Name : roomInfo.stranger1Name)
+      : messages?.find((m) => m.strangerId !== session.strangerId)?.strangerName ?? "...";
 
   const isEnded = !!roomInfo?.endedAt;
-
   const timerDisplay = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   const handleSend = (e: React.FormEvent) => {
@@ -195,21 +224,29 @@ export default function ChatRoom() {
     rateMutation.mutate({ roomId, data: { raterStrangerId: session.strangerId, score: selectedRating } });
   };
 
+  const handleSkipRating = () => {
+    localStorage.setItem(ratedKey, "1");
+    setRatingOpen(false);
+    navigateHome(300);
+  };
+
   return (
     <div className="flex flex-col h-full bg-background relative">
-      {/* VOTE MODAL */}
+
+      {/* ─── VOTE MODAL ─────────────────────────────────────────── */}
       <AnimatePresence>
         {voteModalOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
             className="absolute inset-0 z-50 flex flex-col"
-            style={{ background: "rgba(5,5,7,0.97)" }}
+            style={{ background: "rgba(5,5,7,0.97)", backdropFilter: "blur(12px)" }}
           >
-            <div className="flex-none p-4 border-b border-white/10">
-              <h2 className="text-lg font-bold text-center text-foreground">{t("chat.voteTitle")}</h2>
-              <p className="text-xs text-muted-foreground text-center mt-1">{matchedName}</p>
+            <div className="flex-none p-5 border-b border-white/10 text-center">
+              <h2 className="text-lg font-bold text-foreground">{t("chat.voteTitle")}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5 font-mono">{matchedName}</p>
             </div>
 
             {/* Conversation preview */}
@@ -219,7 +256,7 @@ export default function ChatRoom() {
                 return (
                   <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                     <div
-                      className={cn("max-w-[80%] px-3 py-1.5 rounded-2xl text-sm")}
+                      className="max-w-[82%] px-3 py-1.5 rounded-2xl text-sm"
                       style={
                         isMe
                           ? { background: "rgba(0,212,255,0.14)", border: "1px solid rgba(0,212,255,0.3)", color: "#ddf6ff" }
@@ -231,39 +268,31 @@ export default function ChatRoom() {
                   </div>
                 );
               })}
+              {(!messages || messages.length === 0) && (
+                <p className="text-center text-xs text-muted-foreground py-8">{language === "tr" ? "Henüz mesaj yok." : "No messages yet."}</p>
+              )}
             </div>
 
             {/* Vote actions */}
             <div className="flex-none p-4 space-y-3 border-t border-white/10">
               {voteStatus === "idle" && !myVote && (
                 <>
-                  <NeonButton
-                    className="w-full rounded-2xl"
-                    size="lg"
-                    onClick={() => handleVote("continue")}
-                    disabled={voteMutation.isPending}
-                  >
+                  <NeonButton className="w-full rounded-2xl" size="lg" onClick={() => handleVote("continue")} disabled={voteMutation.isPending}>
                     <ThumbsUp className="w-4 h-4 mr-2" />
                     {t("chat.voteContinue")}
                   </NeonButton>
-                  <NeonButton
-                    variant="danger"
-                    className="w-full rounded-2xl"
-                    size="lg"
-                    onClick={() => handleVote("close")}
-                    disabled={voteMutation.isPending}
-                  >
+                  <NeonButton variant="danger" className="w-full rounded-2xl" size="lg" onClick={() => handleVote("close")} disabled={voteMutation.isPending}>
                     {t("chat.voteClose")}
                   </NeonButton>
                 </>
               )}
 
-              {(myVote === "continue" && voteStatus === "waiting") && (
-                <div className="text-center py-3">
-                  <div className="flex justify-center space-x-1.5 mb-2">
+              {myVote === "continue" && voteStatus === "waiting" && (
+                <div className="text-center py-4">
+                  <div className="flex justify-center space-x-1.5 mb-3">
                     {[0, 1, 2].map((i) => (
                       <motion.div key={i} className="w-2 h-2 rounded-full bg-primary"
-                        animate={{ y: [0, -5, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }} />
+                        animate={{ y: [0, -6, 0] }} transition={{ duration: 0.65, repeat: Infinity, delay: i * 0.15 }} />
                     ))}
                   </div>
                   <p className="text-sm text-muted-foreground">{t("chat.voteWaiting")}</p>
@@ -271,18 +300,14 @@ export default function ChatRoom() {
               )}
 
               {voteStatus === "saved" && (
-                <div className="text-center py-3 text-primary font-semibold">{t("chat.voteSaved")}</div>
-              )}
-
-              {voteStatus === "ended" && (
-                <div className="text-center py-3 text-destructive/80 text-sm">{t("chat.voteEnded")}</div>
+                <div className="text-center py-4 text-primary font-semibold">{t("chat.voteSaved")}</div>
               )}
 
               {/* Report section */}
-              {!reportSent ? (
+              {!reportSent && (voteStatus === "idle" || voteStatus === "waiting") && (
                 <div className="mt-1">
                   {!reportOpen ? (
-                    <button onClick={() => setReportOpen(true)} className="w-full text-xs text-muted-foreground/60 hover:text-destructive/70 transition-colors py-1 flex items-center justify-center gap-1">
+                    <button onClick={() => setReportOpen(true)} className="w-full text-xs text-muted-foreground/60 hover:text-destructive/70 transition-colors py-1.5 flex items-center justify-center gap-1">
                       <Flag className="w-3 h-3" /> {t("chat.report")}
                     </button>
                   ) : (
@@ -303,77 +328,99 @@ export default function ChatRoom() {
                     </div>
                   )}
                 </div>
-              ) : (
-                <p className="text-center text-xs text-primary">{t("chat.reportSent")}</p>
               )}
+              {reportSent && <p className="text-center text-xs text-primary">{t("chat.reportSent")}</p>}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* RATING MODAL */}
+      {/* ─── RATING MODAL ───────────────────────────────────────── */}
       <AnimatePresence>
         {ratingOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 50 }}
-            className="absolute inset-x-0 bottom-0 z-40 p-4"
-            style={{ background: "linear-gradient(to top, rgba(5,5,7,0.99) 80%, transparent)" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="absolute inset-0 z-40 flex items-center justify-center p-6"
+            style={{ background: "rgba(5,5,7,0.92)", backdropFilter: "blur(12px)" }}
           >
-            <div className="rounded-3xl p-5" style={{ background: "rgba(15,15,20,0.95)", border: "1px solid rgba(255,255,255,0.1)" }}>
-              <h3 className="text-base font-bold text-center text-foreground mb-1">{t("chat.rateTitle")}</h3>
-              <p className="text-xs text-muted-foreground text-center mb-4">{matchedName}</p>
+            <motion.div
+              initial={{ scale: 0.88, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.88, y: 20 }}
+              transition={{ duration: 0.28, ease: [0.34, 1.56, 0.64, 1] }}
+              className="w-full max-w-sm rounded-3xl p-6"
+              style={{ background: "rgba(14,14,18,0.98)", border: "1px solid rgba(255,255,255,0.1)" }}
+            >
+              <div className="text-center mb-5">
+                <h3 className="text-base font-bold text-foreground mb-1">{t("chat.rateTitle")}</h3>
+                <p className="text-xs text-muted-foreground font-mono">{matchedName}</p>
+              </div>
 
               {ratingSubmitted ? (
-                <p className="text-center text-primary text-sm py-2">{t("chat.rated")}</p>
+                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-primary text-sm py-4 font-semibold">
+                  {t("chat.rated")} ✓
+                </motion.p>
               ) : (
                 <>
-                  <div className="flex justify-center gap-3 mb-4">
+                  <div className="flex justify-center gap-3 mb-6">
                     {[1, 2, 3, 4, 5].map((star) => (
-                      <button key={star} onClick={() => setSelectedRating(star)} className="transition-transform hover:scale-110">
+                      <button
+                        key={star}
+                        onClick={() => setSelectedRating(star)}
+                        className="transition-all hover:scale-125 active:scale-95"
+                      >
                         <Star
-                          className="w-8 h-8"
+                          className="w-9 h-9 transition-all duration-150"
                           style={{
-                            color: star <= selectedRating ? "#fbbf24" : "rgba(255,255,255,0.2)",
+                            color: star <= selectedRating ? "#fbbf24" : "rgba(255,255,255,0.18)",
                             fill: star <= selectedRating ? "#fbbf24" : "none",
+                            filter: star <= selectedRating ? "drop-shadow(0 0 6px rgba(251,191,36,0.7))" : "none",
                           }}
                         />
                       </button>
                     ))}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2">
                     <NeonButton
-                      className="flex-1 rounded-2xl"
+                      className="w-full rounded-2xl"
                       onClick={handleRate}
                       disabled={selectedRating === 0 || rateMutation.isPending}
                     >
                       {t("chat.rateSubmit")}
                     </NeonButton>
                     <button
-                      onClick={() => { setRatingOpen(false); localStorage.setItem(ratedKey, "1"); }}
-                      className="flex-1 text-xs text-muted-foreground py-2"
+                      onClick={handleSkipRating}
+                      className="w-full text-sm text-muted-foreground/60 hover:text-muted-foreground py-2 transition-colors"
                     >
                       {t("chat.rateSkip")}
                     </button>
                   </div>
                 </>
               )}
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Header */}
+      {/* ─── HEADER ─────────────────────────────────────────────── */}
       <header className="flex-none h-14 px-3 flex items-center justify-between border-b border-white/10 bg-card/80 backdrop-blur-xl z-20 sticky top-0 shrink-0 gap-2">
-        <button onClick={() => setLocation("/app")} className="p-2 rounded-full hover:bg-white/10 text-muted-foreground hover:text-white transition-colors shrink-0">
+        <button
+          onClick={() => setLocation("/app")}
+          className="p-2 rounded-full hover:bg-white/10 text-muted-foreground hover:text-white transition-colors shrink-0"
+        >
           <ArrowLeft className="w-5 h-5" />
         </button>
 
         <div className="flex flex-col items-center flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-foreground text-sm truncate max-w-[140px]">{matchedName}</span>
-            <span className="flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full" style={{ background: "rgba(0,212,255,0.1)", color: "#00d4ff", border: "1px solid rgba(0,212,255,0.2)" }}>
+            <span className="font-bold text-foreground text-sm truncate max-w-[120px]">{matchedName}</span>
+            <span
+              className="flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
+              style={{ background: "rgba(0,212,255,0.1)", color: "#00d4ff", border: "1px solid rgba(0,212,255,0.2)" }}
+            >
               <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
               {t("chat.statusInChat")}
             </span>
@@ -385,36 +432,43 @@ export default function ChatRoom() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {/* Timer / Vote button */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Timer or Vote button */}
           {!isEnded && (
             timerDone ? (
               <motion.button
                 initial={{ scale: 0.8, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.92 }}
                 onClick={() => setVoteModalOpen(true)}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all"
                 style={{
                   background: myVoteField ? "rgba(0,212,255,0.15)" : "rgba(255,107,53,0.15)",
                   border: `1px solid ${myVoteField ? "rgba(0,212,255,0.4)" : "rgba(255,107,53,0.4)"}`,
                   color: myVoteField ? "#00d4ff" : "#ff6b35",
-                  boxShadow: `0 0 12px ${myVoteField ? "rgba(0,212,255,0.2)" : "rgba(255,107,53,0.2)"}`,
+                  boxShadow: `0 0 12px ${myVoteField ? "rgba(0,212,255,0.2)" : "rgba(255,107,53,0.25)"}`,
+                  animation: !myVoteField ? "pulse 2s infinite" : "none",
                 }}
               >
                 <ThumbsUp className="w-3.5 h-3.5" />
-                {myVoteField ? "✓" : t("chat.voteContinue")}
+                <span>{myVoteField ? "✓" : t("chat.voteContinue")}</span>
               </motion.button>
             ) : (
-              <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-mono" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}>
+              <div
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-mono"
+                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+              >
                 <Clock className="w-3 h-3 text-muted-foreground/60" />
-                <span className="text-muted-foreground">{timerDisplay}</span>
+                <span className="text-muted-foreground tabular-nums">{timerDisplay}</span>
               </div>
             )
           )}
 
           {!isEnded && (
-            <button onClick={handleEndChat} className="p-2 rounded-full text-destructive hover:bg-destructive/10 transition-colors">
+            <button
+              onClick={handleEndChat}
+              className="p-2 rounded-full text-destructive/70 hover:bg-destructive/10 hover:text-destructive transition-colors"
+            >
               <AlertTriangle className="w-4 h-4" />
             </button>
           )}
@@ -422,11 +476,11 @@ export default function ChatRoom() {
       </header>
 
       {/* Disclaimer */}
-      <div className="flex-none px-4 py-1.5 text-center text-[10px] text-muted-foreground/40 border-b border-white/5">
-        {t("chat.disclaimer")}
+      <div className="flex-none px-4 py-1.5 text-center border-b border-white/5" style={{ background: "rgba(255,255,255,0.015)" }}>
+        <p className="text-[10px] text-muted-foreground/40 leading-relaxed">{t("chat.disclaimer")}</p>
       </div>
 
-      {/* Messages */}
+      {/* ─── MESSAGES ───────────────────────────────────────────── */}
       <main className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages?.map((msg, idx) => {
           const isMe = msg.strangerId === session.strangerId;
@@ -445,10 +499,10 @@ export default function ChatRoom() {
                 <span className="text-[11px] text-muted-foreground ml-1 mb-1 font-mono">{msg.strangerName}</span>
               )}
               <div
-                className={cn("max-w-[78%] px-3.5 py-2 text-sm shadow-sm", isMe ? "rounded-2xl rounded-br-sm" : "rounded-2xl rounded-bl-sm bg-card border border-white/10 text-foreground")}
+                className={cn("max-w-[78%] px-3.5 py-2 text-sm shadow-sm", !isMe && "rounded-2xl rounded-bl-sm bg-card border border-white/10 text-foreground")}
                 style={
                   isMe
-                    ? { background: "rgba(0,212,255,0.14)", border: "1px solid rgba(0,212,255,0.32)", color: "#ddf6ff", boxShadow: "0 2px 10px rgba(0,212,255,0.08)" }
+                    ? { background: "rgba(0,212,255,0.14)", border: "1px solid rgba(0,212,255,0.32)", color: "#ddf6ff", borderRadius: "18px 18px 4px 18px", boxShadow: "0 2px 10px rgba(0,212,255,0.08)" }
                     : undefined
                 }
               >
@@ -463,7 +517,7 @@ export default function ChatRoom() {
         <div ref={messagesEndRef} className="h-1" />
       </main>
 
-      {/* Input */}
+      {/* ─── INPUT ──────────────────────────────────────────────── */}
       <footer className="flex-none p-3 bg-background/80 backdrop-blur-xl border-t border-white/10 sticky bottom-0">
         {isEnded ? (
           <div className="text-center text-xs text-muted-foreground py-2 px-4 bg-white/5 rounded-2xl border border-white/10">
