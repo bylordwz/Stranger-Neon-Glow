@@ -1,34 +1,28 @@
 import React, { useState, useEffect } from "react";
-import { Shield, Users, MessageCircle, Flag, Ban, CheckCircle, RefreshCw } from "lucide-react";
+import { Shield, Users, MessageCircle, Flag, Ban, CheckCircle, RefreshCw, Trash2 } from "lucide-react";
 
 const API_BASE = `${import.meta.env.BASE_URL}api`.replace(/\/+/g, "/").replace(":/", "://");
 
 function useAdminFetch<T>(path: string, password: string) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     if (!password) return;
     setLoading(true);
-    setError(null);
     try {
       const res = await fetch(`${API_BASE}${path}`, {
         headers: { "x-admin-password": password },
       });
-      if (res.status === 401) { setError("Unauthorized"); setLoading(false); return; }
-      const json = await res.json();
-      setData(json);
-    } catch {
-      setError("Network error");
+      if (!res.ok) return;
+      setData(await res.json());
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => { if (password) load(); }, [password, path]);
-
-  return { data, loading, error, reload: load };
+  return { data, loading, reload: load };
 }
 
 async function adminPost(path: string, password: string, body: Record<string, unknown>) {
@@ -49,12 +43,13 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [banReason, setBanReason] = useState<Record<string, string>>({});
   const [actionMsg, setActionMsg] = useState<Record<string, string>>({});
+  const [deleteConfirm, setDeleteConfirm] = useState<Record<string, boolean>>({});
 
-  const { data: stats, loading: statsLoading, reload: reloadStats } = useAdminFetch<{
+  const { data: stats, reload: reloadStats } = useAdminFetch<{
     totalUsers: number; totalRooms: number; totalMessages: number; totalReports: number; bannedUsers: number;
   }>("/admin/stats", password);
 
-  const { data: users, loading: usersLoading, error: usersErr, reload: reloadUsers } = useAdminFetch<{
+  const { data: users, loading: usersLoading, reload: reloadUsers } = useAdminFetch<{
     id: string; name: string; language: string; totalConversations: number; totalMessages: number;
     isBanned: boolean; banReason: string | null; createdAt: string;
   }[]>("/admin/users?limit=200", password);
@@ -76,16 +71,39 @@ export default function AdminPage() {
     setPassword(inputPw);
   };
 
+  const setMsg = (id: string, msg: string) => setActionMsg((prev) => ({ ...prev, [id]: msg }));
+
   const handleBan = async (strangerId: string) => {
     const reason = banReason[strangerId] || "Admin ban";
     await adminPost("/admin/ban", password, { strangerId, reason });
-    setActionMsg((prev) => ({ ...prev, [strangerId]: "Banned ✓" }));
+    setMsg(strangerId, "Banned ✓");
     reloadUsers();
   };
 
   const handleUnban = async (strangerId: string) => {
     await adminPost("/admin/unban", password, { strangerId });
-    setActionMsg((prev) => ({ ...prev, [strangerId]: "Unbanned ✓" }));
+    setMsg(strangerId, "Unbanned ✓");
+    reloadUsers();
+  };
+
+  const handleDeleteInit = (strangerId: string) => {
+    setDeleteConfirm((prev) => ({ ...prev, [strangerId]: true }));
+    // Auto-cancel confirm after 4 seconds
+    setTimeout(() => setDeleteConfirm((prev) => ({ ...prev, [strangerId]: false })), 4000);
+  };
+
+  const handleDeleteConfirm = async (strangerId: string) => {
+    await adminPost("/admin/delete", password, { strangerId });
+    setMsg(strangerId, "Deleted ✓");
+    setDeleteConfirm((prev) => ({ ...prev, [strangerId]: false }));
+    reloadUsers();
+    reloadStats();
+  };
+
+  const handleBanFromReport = async (reportedStrangerId: string) => {
+    const reason = banReason[reportedStrangerId] || "Reported content";
+    await adminPost("/admin/ban", password, { strangerId: reportedStrangerId, reason });
+    setMsg(reportedStrangerId, "Banned ✓");
     reloadUsers();
   };
 
@@ -125,7 +143,7 @@ export default function AdminPage() {
   const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
     { id: "stats", label: "Stats", icon: Shield },
     { id: "reports", label: `Reports${reports ? ` (${reports.length})` : ""}`, icon: Flag },
-    { id: "users", label: "Users", icon: Users },
+    { id: "users", label: `Users${users ? ` (${users.length})` : ""}`, icon: Users },
     { id: "rooms", label: "Rooms", icon: MessageCircle },
   ];
 
@@ -137,7 +155,10 @@ export default function AdminPage() {
           <Shield className="w-5 h-5 text-accent" />
           <h1 className="font-bold text-sm">Admin Panel</h1>
         </div>
-        <button onClick={() => { reloadStats(); reloadUsers(); reloadReports(); reloadRooms(); }} className="p-1.5 rounded-lg text-muted-foreground hover:text-white transition-colors">
+        <button
+          onClick={() => { reloadStats(); reloadUsers(); reloadReports(); reloadRooms(); }}
+          className="p-1.5 rounded-lg text-muted-foreground hover:text-white transition-colors"
+        >
           <RefreshCw className="w-4 h-4" />
         </button>
       </header>
@@ -148,7 +169,9 @@ export default function AdminPage() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-4 py-3 text-xs font-medium whitespace-nowrap transition-colors border-b-2 ${activeTab === tab.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-white"}`}
+            className={`flex items-center gap-1.5 px-4 py-3 text-xs font-medium whitespace-nowrap transition-colors border-b-2 ${
+              activeTab === tab.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-white"
+            }`}
           >
             <tab.icon className="w-3.5 h-3.5" />
             {tab.label}
@@ -158,7 +181,8 @@ export default function AdminPage() {
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4">
-        {/* Stats tab */}
+
+        {/* ── Stats ── */}
         {activeTab === "stats" && (
           <div className="grid grid-cols-2 gap-3">
             {stats && [
@@ -176,23 +200,20 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Reports tab */}
+        {/* ── Reports ── */}
         {activeTab === "reports" && (
           <div className="space-y-3">
             {reportsLoading && <p className="text-muted-foreground text-sm">Loading...</p>}
             {reports?.length === 0 && <p className="text-muted-foreground text-sm">No reports yet.</p>}
             {reports?.map((r) => (
               <div key={r.id} className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,107,53,0.15)" }}>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs text-muted-foreground font-mono truncate">Room: {r.roomId.slice(0, 12)}...</p>
-                    <p className="text-xs text-muted-foreground font-mono truncate">Reported: {r.reportedStrangerId.slice(0, 12)}...</p>
-                    <p className="text-sm text-foreground mt-1">{r.reason}</p>
-                    <p className="text-[10px] text-muted-foreground/60 mt-1">{new Date(r.createdAt).toLocaleString()}</p>
-                  </div>
+                <div className="flex-1 min-w-0 mb-3">
+                  <p className="text-xs text-muted-foreground font-mono truncate">Room: {r.roomId.slice(0, 12)}...</p>
+                  <p className="text-xs text-muted-foreground font-mono truncate">Reported: {r.reportedStrangerId.slice(0, 16)}...</p>
+                  <p className="text-sm text-foreground mt-1 font-medium">{r.reason}</p>
+                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">{new Date(r.createdAt).toLocaleString()}</p>
                 </div>
-                {/* Ban reported user */}
-                <div className="flex gap-2 mt-2">
+                <div className="flex gap-2">
                   <input
                     type="text"
                     placeholder="Ban reason..."
@@ -201,8 +222,8 @@ export default function AdminPage() {
                     className="flex-1 bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
                   />
                   <button
-                    onClick={() => handleBan(r.reportedStrangerId)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1"
+                    onClick={() => handleBanFromReport(r.reportedStrangerId)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"
                     style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)", color: "#ef4444" }}
                   >
                     <Ban className="w-3 h-3" /> Ban
@@ -216,54 +237,96 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* Users tab */}
+        {/* ── Users ── */}
         {activeTab === "users" && (
           <div className="space-y-2">
             {usersLoading && <p className="text-muted-foreground text-sm">Loading...</p>}
             {users?.map((u) => (
-              <div key={u.id} className="rounded-xl p-3 flex items-center gap-3" style={{ background: u.isBanned ? "rgba(239,68,68,0.07)" : "rgba(255,255,255,0.03)", border: `1px solid ${u.isBanned ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)"}` }}>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-mono text-foreground truncate">{u.name}</p>
-                  <p className="text-[10px] text-muted-foreground">{u.language} · {u.totalConversations} chats · {u.totalMessages} msgs</p>
-                  {u.isBanned && <p className="text-[10px] text-destructive/80">Banned: {u.banReason}</p>}
-                  {actionMsg[u.id] && <p className="text-[10px] text-primary">{actionMsg[u.id]}</p>}
+              <div
+                key={u.id}
+                className="rounded-xl p-3"
+                style={{
+                  background: u.isBanned ? "rgba(239,68,68,0.07)" : "rgba(255,255,255,0.03)",
+                  border: `1px solid ${u.isBanned ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)"}`,
+                }}
+              >
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-mono text-foreground truncate">{u.name}</p>
+                    <p className="text-[10px] text-muted-foreground">{u.language} · {u.totalConversations} chats · {u.totalMessages} msgs</p>
+                    {u.isBanned && <p className="text-[10px] text-destructive/80 mt-0.5">⛔ Banned: {u.banReason}</p>}
+                    {actionMsg[u.id] && <p className="text-[10px] text-primary mt-0.5">{actionMsg[u.id]}</p>}
+                  </div>
+
+                  {/* Action buttons */}
+                  <div className="flex flex-col gap-1 shrink-0">
+                    {/* Ban / Unban */}
+                    {!u.isBanned ? (
+                      <button
+                        onClick={() => handleBan(u.id)}
+                        className="px-2 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1"
+                        style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.25)", color: "#ef4444" }}
+                      >
+                        <Ban className="w-3 h-3" /> Ban
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleUnban(u.id)}
+                        className="px-2 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1"
+                        style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.25)", color: "#22c55e" }}
+                      >
+                        <CheckCircle className="w-3 h-3" /> Unban
+                      </button>
+                    )}
+
+                    {/* Delete — two-step confirm */}
+                    {!deleteConfirm[u.id] ? (
+                      <button
+                        onClick={() => handleDeleteInit(u.id)}
+                        className="px-2 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1"
+                        style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.18)", color: "rgba(239,68,68,0.7)" }}
+                      >
+                        <Trash2 className="w-3 h-3" /> Delete
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleDeleteConfirm(u.id)}
+                        className="px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 animate-pulse"
+                        style={{ background: "rgba(239,68,68,0.25)", border: "1px solid rgba(239,68,68,0.5)", color: "#ef4444" }}
+                      >
+                        <Trash2 className="w-3 h-3" /> Sure?
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1">
-                  {!u.isBanned ? (
-                    <button
-                      onClick={() => handleBan(u.id)}
-                      className="px-2.5 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1"
-                      style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.25)", color: "#ef4444" }}
-                    >
-                      <Ban className="w-3 h-3" /> Ban
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => handleUnban(u.id)}
-                      className="px-2.5 py-1 rounded-lg text-[10px] font-medium flex items-center gap-1"
-                      style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.25)", color: "#22c55e" }}
-                    >
-                      <CheckCircle className="w-3 h-3" /> Unban
-                    </button>
-                  )}
-                </div>
+
+                {/* Ban reason input (shown below) */}
+                {!u.isBanned && (
+                  <input
+                    type="text"
+                    placeholder="Ban reason (optional)..."
+                    value={banReason[u.id] ?? ""}
+                    onChange={(e) => setBanReason((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                    className="mt-2 w-full bg-white/5 border border-white/8 rounded-lg px-2 py-1 text-[10px] text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
+                  />
+                )}
               </div>
             ))}
           </div>
         )}
 
-        {/* Rooms tab */}
+        {/* ── Rooms ── */}
         {activeTab === "rooms" && (
           <div className="space-y-2">
             {roomsLoading && <p className="text-muted-foreground text-sm">Loading...</p>}
             {rooms?.map((r) => (
               <div key={r.id} className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
                 <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-foreground">{r.stranger1Name} <span className="text-muted-foreground">↔</span> {r.stranger2Name}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm text-foreground truncate">{r.stranger1Name} <span className="text-muted-foreground">↔</span> {r.stranger2Name}</p>
                     <p className="text-[10px] text-muted-foreground">{new Date(r.startedAt).toLocaleString()}</p>
                   </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full ${r.endedAt ? "text-muted-foreground bg-white/5" : "text-primary bg-primary/10"}`}>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 ml-2 ${r.endedAt ? "text-muted-foreground bg-white/5" : "text-primary bg-primary/10"}`}>
                     {r.endedAt ? "Ended" : "Live"}
                   </span>
                 </div>

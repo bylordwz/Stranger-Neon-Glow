@@ -33,6 +33,7 @@ export default function ChatRoom() {
   const [content, setContent] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(CHAT_TIMER_SECONDS);
   const [timerDone, setTimerDone] = useState(false);
+  const [fileBlocked, setFileBlocked] = useState(false);
 
   // Vote modal state
   const [voteModalOpen, setVoteModalOpen] = useState(false);
@@ -222,6 +223,29 @@ export default function ChatRoom() {
 
   const handleRate = () => {
     rateMutation.mutate({ roomId, data: { raterStrangerId: session.strangerId, score: selectedRating } });
+  };
+
+  // Block file / image paste and drag-drop
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].kind === "file") {
+        e.preventDefault();
+        setFileBlocked(true);
+        setTimeout(() => setFileBlocked(false), 2500);
+        return;
+      }
+    }
+  };
+
+  const blockDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.types.includes("Files")) {
+      setFileBlocked(true);
+      setTimeout(() => setFileBlocked(false), 2500);
+    }
+    e.dataTransfer.dropEffect = "none";
   };
 
   const handleSkipRating = () => {
@@ -480,8 +504,24 @@ export default function ChatRoom() {
         <p className="text-[10px] text-muted-foreground/40 leading-relaxed">{t("chat.disclaimer")}</p>
       </div>
 
+      {/* File-blocked toast */}
+      <AnimatePresence>
+        {fileBlocked && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="absolute top-16 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap"
+            style={{ background: "rgba(239,68,68,0.18)", border: "1px solid rgba(239,68,68,0.35)", color: "#fca5a5", boxShadow: "0 4px 20px rgba(0,0,0,0.5)" }}
+          >
+            {language === "tr" ? "📎 Dosya ve fotoğraf paylaşımı devre dışı." : "📎 File & photo sharing is disabled."}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ─── MESSAGES ───────────────────────────────────────────── */}
-      <main className="flex-1 overflow-y-auto p-4 space-y-3">
+      <main className="flex-1 overflow-y-auto p-4 space-y-3" onDragOver={blockDrop} onDrop={blockDrop}>
         {messages?.map((msg, idx) => {
           const isMe = msg.strangerId === session.strangerId;
           const prev = messages[idx - 1];
@@ -535,6 +575,7 @@ export default function ChatRoom() {
               placeholder={t("chat.transmit")}
               className="flex-1 bg-transparent border-none text-foreground text-sm focus:outline-none placeholder:text-muted-foreground"
               autoComplete="off"
+              onPaste={handlePaste}
             />
             <NeonButton
               type="submit"

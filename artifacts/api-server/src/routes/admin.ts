@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { db, strangersTable, roomsTable, reportsTable, messagesTable } from "@workspace/db";
-import { eq, desc, count, sql } from "drizzle-orm";
+import { db, strangersTable, roomsTable, reportsTable, messagesTable, ratingsTable } from "@workspace/db";
+import { eq, desc, count, or, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -125,6 +125,43 @@ router.post("/unban", async (req, res) => {
     .update(strangersTable)
     .set({ isBanned: false, bannedAt: null, banReason: null })
     .where(eq(strangersTable.id, strangerId));
+
+  return res.json({ success: true });
+});
+
+// Delete a user and all their data permanently
+router.post("/delete", async (req, res) => {
+  const { strangerId } = req.body as { strangerId: string };
+  if (!strangerId) return res.status(400).json({ error: "strangerId required" });
+
+  // Find all rooms involving this user
+  const userRooms = await db
+    .select({ id: roomsTable.id })
+    .from(roomsTable)
+    .where(or(eq(roomsTable.stranger1Id, strangerId), eq(roomsTable.stranger2Id, strangerId)));
+
+  // Delete messages in those rooms
+  for (const room of userRooms) {
+    await db.delete(messagesTable).where(eq(messagesTable.roomId, room.id));
+  }
+
+  // Delete ratings
+  await db.delete(ratingsTable).where(
+    or(eq(ratingsTable.raterStrangerId, strangerId), eq(ratingsTable.ratedStrangerId, strangerId))
+  );
+
+  // Delete reports
+  await db.delete(reportsTable).where(
+    or(eq(reportsTable.reporterStrangerId, strangerId), eq(reportsTable.reportedStrangerId, strangerId))
+  );
+
+  // Delete rooms
+  await db.delete(roomsTable).where(
+    or(eq(roomsTable.stranger1Id, strangerId), eq(roomsTable.stranger2Id, strangerId))
+  );
+
+  // Delete user
+  await db.delete(strangersTable).where(eq(strangersTable.id, strangerId));
 
   return res.json({ success: true });
 });
