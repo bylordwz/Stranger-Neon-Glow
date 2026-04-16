@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRoute, useLocation } from "wouter";
 import { ArrowLeft, Send, AlertTriangle, Lock, Star, Flag, Clock, ThumbsUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import XoxGame, { parseXox } from "@/components/XoxGame";
 import { formatDistanceToNow } from "date-fns";
 import { tr as trLocale, enUS } from "date-fns/locale";
 import { useAuth } from "@/contexts/AuthContext";
@@ -34,6 +35,7 @@ export default function ChatRoom() {
   const [secondsLeft, setSecondsLeft] = useState(CHAT_TIMER_SECONDS);
   const [timerDone, setTimerDone] = useState(false);
   const [fileBlocked, setFileBlocked] = useState(false);
+  const [xoxOpen, setXoxOpen] = useState(false);
 
   // Vote modal state
   const [voteModalOpen, setVoteModalOpen] = useState(false);
@@ -246,6 +248,10 @@ export default function ChatRoom() {
       setTimeout(() => setFileBlocked(false), 2500);
     }
     e.dataTransfer.dropEffect = "none";
+  };
+
+  const sendXoxMessage = (xoxContent: string) => {
+    sendMessageMutation.mutate({ roomId, data: { strangerId: session.strangerId, content: xoxContent } });
   };
 
   const handleSkipRating = () => {
@@ -522,9 +528,10 @@ export default function ChatRoom() {
 
       {/* ─── MESSAGES ───────────────────────────────────────────── */}
       <main className="flex-1 overflow-y-auto p-4 space-y-3" onDragOver={blockDrop} onDrop={blockDrop}>
-        {messages?.map((msg, idx) => {
+        {messages?.filter(m => !m.content.startsWith("__XOX__:")).map((msg, idx) => {
+          const visibleMsgs = messages.filter(m => !m.content.startsWith("__XOX__:"));
           const isMe = msg.strangerId === session.strangerId;
-          const prev = messages[idx - 1];
+          const prev = visibleMsgs[idx - 1];
           const showName = !isMe && (!prev || prev.strangerId !== msg.strangerId);
 
           return (
@@ -557,6 +564,19 @@ export default function ChatRoom() {
         <div ref={messagesEndRef} className="h-1" />
       </main>
 
+      {/* ─── XOX GAME OVERLAY ───────────────────────────────────── */}
+      <AnimatePresence>
+        {xoxOpen && (
+          <XoxGame
+            messages={messages ?? []}
+            myStrangerId={session.strangerId}
+            onSendMessage={sendXoxMessage}
+            onClose={() => setXoxOpen(false)}
+            language={language}
+          />
+        )}
+      </AnimatePresence>
+
       {/* ─── INPUT ──────────────────────────────────────────────── */}
       <footer className="flex-none p-3 bg-background/80 backdrop-blur-xl border-t border-white/10 sticky bottom-0">
         {isEnded ? (
@@ -564,28 +584,47 @@ export default function ChatRoom() {
             {language === "tr" ? "Bu sohbet sona erdi." : "This chat has ended."}
           </div>
         ) : (
-          <form
-            onSubmit={handleSend}
-            className="flex items-center gap-2 bg-card border border-white/10 rounded-full p-1 pl-4 focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20 transition-all"
-          >
-            <input
-              type="text"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={t("chat.transmit")}
-              className="flex-1 bg-transparent border-none text-foreground text-sm focus:outline-none placeholder:text-muted-foreground"
-              autoComplete="off"
-              onPaste={handlePaste}
-            />
-            <NeonButton
-              type="submit"
-              size="sm"
-              className="rounded-full w-9 h-9 p-0 flex items-center justify-center shrink-0"
-              disabled={!content.trim() || sendMessageMutation.isPending}
+          <div className="flex items-center gap-2">
+            {/* XOX game button */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.88 }}
+              onClick={() => setXoxOpen(true)}
+              title={language === "tr" ? "XOX Oyunu Başlat" : "Start XOX Game"}
+              className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all"
+              style={{
+                background: "rgba(168,85,247,0.12)",
+                border: "1px solid rgba(168,85,247,0.35)",
+                color: "#a855f7",
+                boxShadow: "0 0 10px rgba(168,85,247,0.15)",
+              }}
             >
-              <Send className="w-4 h-4 ml-0.5" />
-            </NeonButton>
-          </form>
+              ✕○
+            </motion.button>
+
+            <form
+              onSubmit={handleSend}
+              className="flex-1 flex items-center gap-2 bg-card border border-white/10 rounded-full p-1 pl-4 focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20 transition-all"
+            >
+              <input
+                type="text"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={t("chat.transmit")}
+                className="flex-1 bg-transparent border-none text-foreground text-sm focus:outline-none placeholder:text-muted-foreground"
+                autoComplete="off"
+                onPaste={handlePaste}
+              />
+              <NeonButton
+                type="submit"
+                size="sm"
+                className="rounded-full w-9 h-9 p-0 flex items-center justify-center shrink-0"
+                disabled={!content.trim() || sendMessageMutation.isPending}
+              >
+                <Send className="w-4 h-4 ml-0.5" />
+              </NeonButton>
+            </form>
+          </div>
         )}
       </footer>
     </div>
